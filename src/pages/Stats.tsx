@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useSubscription } from '@/hooks/useSubscription';
 import { usePlayerStats, type PlayerStats, type PlayerMilestone, type CourseSummary, type HoleAvg, type RecentRound } from '@/hooks/usePlayerStats';
 import { isPaywallActive } from '@/lib/paywallConfig';
-import { fmtPct, fmtAvg, fmtVsPar, vsParColor } from '@/lib/statsFormatters';
+import { fmtPct, fmtAvg, fmtVsPar, vsParColor, scramblingKPI } from '@/lib/statsFormatters';
 import { getNumDifferentialsToUse } from '@/lib/usgaHandicap';
 import { useUSGAHandicap } from '@/hooks/useUSGAHandicap';
 import { Card } from '@/components/ui/card';
@@ -133,6 +133,15 @@ function KPIGrid({ stats, profile, canViewStats, hcpInfo, liveIndex }: { stats: 
   const handicap = liveIndex ?? profile?.current_handicap;
   const hcpColor = handicap == null ? 'text-muted-foreground' : handicap < 18 ? 'text-emerald-500' : handicap < 25 ? 'text-yellow-500' : 'text-red-500';
   const girColor = stats.gir_pct == null ? 'text-muted-foreground' : Number(stats.gir_pct) > 50 ? 'text-emerald-500' : Number(stats.gir_pct) > 30 ? 'text-yellow-500' : 'text-red-500';
+  const scrambling = scramblingKPI(stats, trs);
+  const noPutts = stats.putts_rounds_valid === 0;
+  const missingPutts = stats.putts_rounds_valid < stats.putts_rounds_total;
+  const capturePutts = trs('Captura los putts de tus rondas para ver esta estadística');
+  const coverage = missingPutts ? (
+    <span className="mt-1 text-muted-foreground/80">
+      {trs('Rondas con putts: {a} de {b}').replace('{a}', String(stats.putts_rounds_valid)).replace('{b}', String(stats.putts_rounds_total))}
+    </span>
+  ) : null;
 
   const birdiesPct = stats.holes_played > 0 ? (stats.birdies_count / stats.holes_played) * 100 : null;
   const parsPct = stats.holes_played > 0 ? (stats.pars_count / stats.holes_played) * 100 : null;
@@ -148,20 +157,24 @@ function KPIGrid({ stats, profile, canViewStats, hcpInfo, liveIndex }: { stats: 
   ) : undefined;
 
   return (
+    <>
     <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
       <KPICard icon={<TrendingDown className={cn("h-5 w-5", hcpColor)} />} label="Handicap Index" value={handicap?.toFixed(1) ?? '—'} sub={hcpSub} />
       <KPICard icon={<BarChart2 className="h-5 w-5 text-primary" />} label={trs("Score Promedio")} value={fmtAvg(stats.avg_gross_score)} sub={<span className={vsParColor(stats.avg_score_vs_par != null ? Number(stats.avg_score_vs_par) : null)}>vs par: {fmtVsPar(stats.avg_score_vs_par != null ? Number(stats.avg_score_vs_par) : null)}</span>} />
-      <KPICard icon={<Target className={cn("h-5 w-5", girColor)} />} label="G.I.R." value={fmtPct(stats.gir_pct != null ? Number(stats.gir_pct) : null)} sub={<span className="flex flex-col gap-0.5"><span>P3: {fmtPct(stats.gir_pct_par3 != null ? Number(stats.gir_pct_par3) : null, 0)}</span><span>P4: {fmtPct(stats.gir_pct_par4 != null ? Number(stats.gir_pct_par4) : null, 0)}</span><span>P5: {fmtPct(stats.gir_pct_par5 != null ? Number(stats.gir_pct_par5) : null, 0)}</span></span>} />
-      <KPICard icon={<Circle className="h-5 w-5 text-primary" />} label={trs("Putts por GIR")} value={fmtAvg(stats.avg_putts_per_gir != null ? Number(stats.avg_putts_per_gir) : null, 2)} sub={<span className="flex flex-col gap-0.5"><span>1-putt: {fmtPct(stats.pct_one_putt != null ? Number(stats.pct_one_putt) : null, 0)}</span><span>3-putt+: {fmtPct(stats.pct_three_putt_plus != null ? Number(stats.pct_three_putt_plus) : null, 0)}</span><span className="font-bold">{trs("Avg/ronda:")}{' '}{fmtAvg(stats.avg_putts_per_round != null ? Number(stats.avg_putts_per_round) : null, 1)}</span></span>} />
+      <KPICard icon={<Target className={cn("h-5 w-5", girColor)} />} label={trs("G.I.R.")} value={noPutts ? '—' : fmtPct(stats.gir_pct)} sub={<span className="flex flex-col gap-0.5">{noPutts ? <span>{capturePutts}</span> : <><span>{trs('P3:')} {fmtPct(stats.gir_pct_par3, 0)}</span><span>{trs('P4:')} {fmtPct(stats.gir_pct_par4, 0)}</span><span>{trs('P5:')} {fmtPct(stats.gir_pct_par5, 0)}</span></>}{coverage}</span>} />
+      <KPICard icon={<Target className="h-5 w-5 text-primary" />} label={trs("Scrambling")} value={scrambling.value} sub={scrambling.sub} locked={!canViewStats} />
+      <KPICard icon={<Circle className="h-5 w-5 text-primary" />} label={trs("Putts por GIR")} value={noPutts ? '—' : fmtAvg(stats.avg_putts_per_gir, 2)} sub={<span className="flex flex-col gap-0.5">{noPutts ? <span>{capturePutts}</span> : <><span>{trs('1-putt:')} {fmtPct(stats.pct_one_putt, 0)}</span><span>{trs('3-putt+:')} {fmtPct(stats.pct_three_putt_plus, 0)}</span><span className="font-bold">{trs("Avg/ronda:")}{' '}{fmtAvg(stats.avg_putts_per_round, 1)}</span></>}{coverage}</span>} />
       <KPICard icon={<Feather className="h-5 w-5 text-emerald-500" />} label="% Birdies" value={fmtPct(birdiesPct)} sub={`Total: ${stats.birdies_count} birdies`} locked={!canViewStats} />
-      <KPICard icon={<Minus className="h-5 w-5 text-muted-foreground" />} label={`% ${trs("Pares")}`} value={fmtPct(parsPct)} sub={`Bogeys: ${fmtPct(bogeysPct, 0)}`} locked={!canViewStats} />
+      <KPICard icon={<Minus className="h-5 w-5 text-muted-foreground" />} label={`% ${trs("Pares")}`} value={fmtPct(parsPct)} sub={`Bogeys: ${fmtPct(bogeysPct, 0)}`} locked={!canViewStats} className="col-span-2 md:col-span-1" />
     </div>
+    {missingPutts && <p className="text-xs text-muted-foreground mt-2">{trs('Las rondas con 2 putts en todos los hoyos se consideran sin putts capturados y no entran en G.I.R., putts ni scrambling.')}</p>}
+    </>
   );
 }
 
-function KPICard({ icon, label, value, sub, locked }: { icon: React.ReactNode; label: string; value: string; sub?: React.ReactNode; locked?: boolean }) {
+function KPICard({ icon, label, value, sub, locked, className }: { icon: React.ReactNode; label: string; value: string; sub?: React.ReactNode; locked?: boolean; className?: string }) {
   return (
-    <Card className="rounded-xl p-4 shadow-sm relative text-center">
+    <Card className={cn("rounded-xl p-4 shadow-sm relative text-center min-w-0", className)}>
       <div className="flex items-center justify-center gap-2 mb-1">{icon}<span className="text-xs text-muted-foreground">{label}</span></div>
       <div className="relative">
         <p className={cn("text-2xl font-bold text-center", locked && "blur-sm select-none")}>{value}</p>
@@ -414,7 +427,7 @@ function RecentRoundsSection({ rounds, courseName }: { rounds: RecentRound[]; co
             <span className="text-xs text-muted-foreground w-14 shrink-0">{formatDate(r.round_date)}</span>
             <span className="text-xs truncate flex-1 min-w-0">{r.course_name}</span>
             <span className="text-sm font-bold tabular-nums shrink-0">{r.total_strokes}</span>
-            <span className="text-xs text-muted-foreground tabular-nums shrink-0">{r.total_putts}p</span>
+            <span className="text-xs text-muted-foreground tabular-nums shrink-0">{r.total_putts == null ? '—' : `${r.total_putts}p`}</span>
           </div>
         ))}
       </div>

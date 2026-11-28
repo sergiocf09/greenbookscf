@@ -48,3 +48,8 @@
 
 ## Activity panel indicators
 - [x] Large total-rounds and overall-average badges above the monthly charts, matched size (verified desktop and 367px phone width).
+
+## Scrambling and putts quality
+- [ ] Update stats/recent RPCs without changing score-based metrics or stored scores.
+- [ ] Add translated KPI states, coverage and mobile layout.
+- [ ] Verify baseline/comparison, temporary database fixtures, tests and signed-in 360px UI.

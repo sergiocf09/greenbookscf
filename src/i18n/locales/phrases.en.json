@@ -1,4 +1,10 @@
 {
+  "Scrambling": "Scrambling",
+  "Faltan datos: {n} de 20 oportunidades": "More data needed: {n} of 20 opportunities",
+  "Salvados: {s} de {o}": "Saved: {s} of {o}",
+  "Rondas con putts: {a} de {b}": "Rounds with putts: {a} of {b}",
+  "Captura los putts de tus rondas para ver esta estadística": "Record your round putts to see this statistic",
+  "Las rondas con 2 putts en todos los hoyos se consideran sin putts capturados y no entran en G.I.R., putts ni scrambling.": "Rounds with 2 putts on every hole are considered to have no recorded putts and are excluded from G.I.R., putting and scrambling.",
   "Hándicap de la liga": "League handicap",
   "Fijo durante toda la liga": "Fixed throughout the league",
   "Variable: hándicap de cada ronda": "Variable: each round's handicap",

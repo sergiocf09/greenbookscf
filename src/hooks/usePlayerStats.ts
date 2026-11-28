@@ -25,6 +25,10 @@ export interface PlayerStats {
   gir_pct_par4: number | null;
   gir_pct_par5: number | null;
   scrambling_pct: number | null;
+  scrambling_opportunities: number;
+  scrambling_saved: number;
+  putts_rounds_valid: number;
+  putts_rounds_total: number;
   avg_vs_par_par3: number | null;
   avg_vs_par_par4: number | null;
   avg_vs_par_par5: number | null;
@@ -73,7 +77,7 @@ export interface RecentRound {
   round_date: string;
   course_name: string;
   total_strokes: number;
-  total_putts: number;
+  total_putts: number | null;
   vs_par: number;
   holes_played: number;
 }
@@ -109,7 +113,7 @@ export function usePlayerStats(courseId: string | null) {
         const statsData = Array.isArray(statsRes.data) ? statsRes.data[0] : statsRes.data;
         const milestonesData = Array.isArray(milestonesRes.data) ? milestonesRes.data[0] : milestonesRes.data;
 
-        setStats(statsData ?? null);
+        setStats((statsData as PlayerStats | null) ?? null);
         setMilestones(milestonesData ?? null);
         setCourses((coursesRes.data as any[]) ?? []);
         setRecentRounds((recentRes.data as any[]) ?? []);

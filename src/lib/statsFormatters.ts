@@ -10,6 +10,24 @@ export function fmtAvg(value: number | null | undefined, decimals = 1): string {
   return Number(value).toFixed(decimals);
 }
 
+export function scramblingKPI(
+  stats: { scrambling_pct: number | null; scrambling_opportunities: number; scrambling_saved: number; putts_rounds_valid: number },
+  translate: (phrase: string) => string = phrase => phrase,
+) {
+  const opportunities = stats.scrambling_opportunities;
+  if (stats.putts_rounds_valid === 0) {
+    return { state: 'no-putts' as const, value: '—', sub: translate('Captura los putts de tus rondas para ver esta estadística') };
+  }
+  if (opportunities < 20) {
+    return { state: 'insufficient' as const, value: '—', sub: translate('Faltan datos: {n} de 20 oportunidades').replace('{n}', String(opportunities)) };
+  }
+  return {
+    state: stats.scrambling_pct == null ? 'unavailable' as const : 'ready' as const,
+    value: fmtPct(stats.scrambling_pct),
+    sub: translate('Salvados: {s} de {o}').replace('{s}', String(stats.scrambling_saved)).replace('{o}', String(opportunities)),
+  };
+}
+
 export function fmtVsPar(value: number | null | undefined): string {
   if (value === null || value === undefined || isNaN(value)) return '—';
   const n = Number(value);

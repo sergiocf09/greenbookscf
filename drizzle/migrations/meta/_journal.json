@@ -288,6 +288,13 @@
       "when": 1795569797485,
       "tag": "0040_league_fixed_or_round_handicap",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795891768742,
+      "tag": "0041_player_stats_scrambling_putts_quality",
+      "breakpoints": true
     }
   ]
 }

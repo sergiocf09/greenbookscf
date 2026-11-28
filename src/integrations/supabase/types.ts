@@ -3288,8 +3288,12 @@ export type Database = {
           pars_count: number
           pct_one_putt: number
           pct_three_putt_plus: number
+          putts_rounds_total: number
+          putts_rounds_valid: number
           rounds_played: number
+          scrambling_opportunities: number
           scrambling_pct: number
+          scrambling_saved: number
           worse_count: number
           worst_gross_score: number
         }[]
