@@ -18,7 +18,7 @@ describe('zoologico — inline-counter events flow to engine', () => {
   ];
 
   it('counts events created via inline counters identically to dialog events', () => {
-    // Sergio has 2 camellos on hole 1; Antonio has 1; Carlos has 0 → Carlos loses.
+    // Sergio has 2 camellos on hole 1; Antonio has 1; Carlos has 0 → Sergio (most occurrences on last hole) loses.
     const cfg: ZoologicoBetConfig = {
       enabled: true,
       enabledAnimals: ['camello', 'pez', 'gorila'],
@@ -32,9 +32,10 @@ describe('zoologico — inline-counter events flow to engine', () => {
     const result = calculateZoologicoAnimalResult('camello', players, cfg, 1);
     expect(result).not.toBeNull();
     expect(result!.totalOccurrences).toBe(3);
-    expect(result!.loser?.playerId).toBe('p3');
-    // Per-occurrence value × total occurrences = total loss for the player with zero.
-    expect(result!.loser?.totalLoss).toBeGreaterThan(0);
+    expect(result!.amountPerPlayer).toBe(75);
+    expect(result!.loser?.playerId).toBe('p1');
+    // Pays amountPerPlayer (3 × 25 = 75) to each of the other 2 participants = 150.
+    expect(result!.loser?.totalLoss).toBe(150);
   });
 
   it('returns null when animal is not enabled', () => {

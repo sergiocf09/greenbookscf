@@ -45,11 +45,13 @@ const createTestCourse = (): GolfCourse => ({
   ],
 });
 
-const createTestPlayers = (): Player[] => [
-  { id: 'player-a', name: 'Alejandro', initials: 'AL', color: '#FF0000', handicap: 10 },
-  { id: 'player-b', name: 'Bernardo', initials: 'BE', color: '#00FF00', handicap: 12 },
-  { id: 'player-c', name: 'Carlos', initials: 'CA', color: '#0000FF', handicap: 8 },
-  { id: 'player-d', name: 'David', initials: 'DA', color: '#FF00FF', handicap: 15 },
+// Default to equal handicaps so bilateral handicap strokes do not add Skins/Medal rayas
+// in tests that isolate Oyes rules (getAdjustedScoresForPair falls back to player.handicap diff).
+const createTestPlayers = (handicaps: [number, number, number, number] = [10, 10, 10, 10]): Player[] => [
+  { id: 'player-a', name: 'Alejandro', initials: 'AL', color: '#FF0000', handicap: handicaps[0] },
+  { id: 'player-b', name: 'Bernardo', initials: 'BE', color: '#00FF00', handicap: handicaps[1] },
+  { id: 'player-c', name: 'Carlos', initials: 'CA', color: '#0000FF', handicap: handicaps[2] },
+  { id: 'player-d', name: 'David', initials: 'DA', color: '#FF00FF', handicap: handicaps[3] },
 ];
 
 const createDefaultScores = (
@@ -356,7 +358,7 @@ describe('Rayas Oyes Calculations - Absolute Closest', () => {
 describe('Rayas Zero-Sum Verification', () => {
   it('should maintain zero-sum property for all Rayas transactions', () => {
     const course = createTestCourse();
-    const players = createTestPlayers();
+    const players = createTestPlayers([10, 12, 8, 15]);
     
     const scores = createDefaultScores(players, course, {
       'player-a': [
@@ -387,7 +389,7 @@ describe('Rayas Zero-Sum Verification', () => {
 
   it('should maintain zero-sum for all Rayas transactions combined', () => {
     const course = createTestCourse();
-    const players = createTestPlayers();
+    const players = createTestPlayers([10, 12, 8, 15]);
     
     // Set up some scores with birdies for units testing
     const scores = createDefaultScores(players, course, {
