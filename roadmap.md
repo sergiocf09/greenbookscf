@@ -1,4 +1,6 @@
 # Roadmap — English translation
+## League member linking regression
+- [x] Restore handicap preview for active members organizing the selected round (0042), retaining creator-only candidate discovery. Six authenticated permission tests and nineteen league regressions pass; 360px UI links fixed/variable rounds with HCP 14/8, reads them back after reload and shows the audit entry. No runtime errors; build OK. Temporary fixtures removed; real rounds untouched.
 ## League handicap mode
 - [x] Add fixed/per-round configuration, linking previews and matching net/Stableford calculation; mode changes recompute atomically.
 - [x] Verify recalculation, anonymous denial and signed-in mobile linking with two different daily handicaps, plus foreign-organizer candidate preview; existing leagues stay fixed unless their creator changes them. Five database integration tests and nineteen league tests pass; temporary league removed after verification.

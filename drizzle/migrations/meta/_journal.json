@@ -295,6 +295,13 @@
       "when": 1795891768742,
       "tag": "0041_player_stats_scrambling_putts_quality",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1795892698223,
+      "tag": "0042_league_member_organizer_handicap_preview",
+      "breakpoints": true
     }
   ]
 }
