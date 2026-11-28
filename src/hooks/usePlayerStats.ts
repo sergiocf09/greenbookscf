@@ -54,6 +54,8 @@ export interface PlayerMilestone {
   handicap_delta: number | null;
   /** 18-hole rounds with 100+ strokes (9-hole rounds never count). */
   rounds_100_plus: number;
+  /** Sandy Par markers on holes scored gross par or better. */
+  sand_saves: number;
 }
 
 export interface CourseSummary {

@@ -365,6 +365,7 @@ function Milestones({ milestones: m, roundsPlayed, courseName }: { milestones: P
     { emoji: '👥', label: 'Contrincantes', value: m.unique_opponents },
     { emoji: '⛳', label: trs("Hoyos jugados"), value: m.total_holes },
     { emoji: '⛳', label: 'Hole in One', value: m.holes_in_one > 0 ? m.holes_in_one : '0', special: m.holes_in_one > 0 },
+    { emoji: '🏖️', label: trs('Sand Saves'), value: m.sand_saves, sub: trs('Par o mejor desde bunker (marcados)'), zero: true },
     { emoji: '🏌️‍♂️', label: '\n', value: `${m.rounds_no_bogey}`, sub: 'Doble Bogey+ Free', zero: true },
     { emoji: '__arrow_down_green', label: '\n', value: m.rounds_sub_80, sub: trs("Rondas < 80's"), zero: true },
     { emoji: '__arrow_right_amber', label: '\n', value: m.rounds_sub_90 - m.rounds_sub_80, sub: trs("Rondas 80–89"), zero: true },
@@ -384,6 +385,7 @@ function Milestones({ milestones: m, roundsPlayed, courseName }: { milestones: P
                key={i}
                className={cn(
                  "bg-muted/30 rounded-xl px-3 py-2 text-center",
+                 i === items.length - 1 && items.length % 2 === 1 && "col-span-2 md:col-span-1",
                  isZero && "opacity-50",
                  it.special && "border border-amber-500/50 bg-amber-500/10"
                )}

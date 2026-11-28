@@ -3237,6 +3237,7 @@ export type Database = {
           rounds_sub_70: number
           rounds_sub_80: number
           rounds_sub_90: number
+          sand_saves: number
           total_holes: number
           unique_courses: number
           unique_opponents: number

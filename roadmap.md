@@ -51,6 +51,10 @@
 ## Activity panel indicators
 - [x] Large total-rounds and overall-average badges above the monthly charts, matched size (verified desktop and 367px phone width).
 
+## Sand Saves milestone
+- [x] Added the independent Sandy Par par-or-better count to milestones (0043), the translated achievement beside Hole in One and an odd-count full-width mobile card; putts/scrambling logic and existing data remain unchanged.
+- [x] Rolled-back fixtures passed par, birdie, excluded bogey, marker_count=3, course filter, played back nine and excluded in-progress round (A=5, B=2, C=3, D=0, global=10), independently of putts validity. Sergio/direct-before=44 and RPC-after=44; global direct-before=329 and summed-RPC-after=329. Sandy Par capture is unconditional on Units. Full suite: 237 pass and the same 11 known failures. Signed-in 360px UI verified global/course zero states and no horizontal overflow; desktop and English browser rendering not exercised.
+
 ## Scrambling and putts quality
 - [x] Update stats/recent RPCs without changing score-based metrics or stored scores (0041); UUID course-filter signatures and authenticated execution verified.
 - [x] Add translated Scrambling KPI states, putts coverage and seven-card mobile layout; keep the last card full width on mobile.
