@@ -16,7 +16,7 @@ export function scramblingKPI(
 ) {
   const opportunities = stats.scrambling_opportunities;
   if (stats.putts_rounds_valid === 0) {
-    return { state: 'no-putts' as const, value: '—', sub: translate('Captura los putts de tus rondas para ver esta estadística') };
+    return { state: 'no-putts' as const, value: '—', sub: translate('Faltan datos: {n} de 20 oportunidades').replace('{n}', String(opportunities)) };
   }
   if (opportunities < 20) {
     return { state: 'insufficient' as const, value: '—', sub: translate('Faltan datos: {n} de 20 oportunidades').replace('{n}', String(opportunities)) };

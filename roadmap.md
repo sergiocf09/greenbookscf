@@ -50,6 +50,6 @@
 - [x] Large total-rounds and overall-average badges above the monthly charts, matched size (verified desktop and 367px phone width).
 
 ## Scrambling and putts quality
-- [ ] Update stats/recent RPCs without changing score-based metrics or stored scores.
-- [ ] Add translated KPI states, coverage and mobile layout.
-- [ ] Verify baseline/comparison, temporary database fixtures, tests and signed-in 360px UI.
+- [x] Update stats/recent RPCs without changing score-based metrics or stored scores (0041); UUID course-filter signatures and authenticated execution verified.
+- [x] Add translated Scrambling KPI states, putts coverage and seven-card mobile layout; keep the last card full width on mobile.
+- [x] Compare Sergio/global before and after; rolled-back fixtures verify 66.7% with a zero-putt chip-in, played back nine and NULL-only profile. Temporary profile removed. Four new tests pass; full suite retains exactly the same 11 failures (237 pass, 5 skip). Signed-in 360px UI verifies real global/course data, no-putts and eight-opportunity states, recent NULL putts, English text and no horizontal scroll; no runtime errors. Desktop and free-account lock not exercised in browser.
