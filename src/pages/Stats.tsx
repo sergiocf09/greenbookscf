@@ -157,30 +157,38 @@ function KPIGrid({ stats, profile, canViewStats, hcpInfo, liveIndex }: { stats: 
   ) : undefined;
 
   return (
-    <>
     <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
       <KPICard icon={<TrendingDown className={cn("h-5 w-5", hcpColor)} />} label="Handicap Index" value={handicap?.toFixed(1) ?? '—'} sub={hcpSub} />
       <KPICard icon={<BarChart2 className="h-5 w-5 text-primary" />} label={trs("Score Promedio")} value={fmtAvg(stats.avg_gross_score)} sub={<span className={vsParColor(stats.avg_score_vs_par != null ? Number(stats.avg_score_vs_par) : null)}>vs par: {fmtVsPar(stats.avg_score_vs_par != null ? Number(stats.avg_score_vs_par) : null)}</span>} />
       <KPICard icon={<Target className={cn("h-5 w-5", girColor)} />} label={trs("G.I.R.")} value={noPutts ? '—' : fmtPct(stats.gir_pct)} sub={<span className="flex flex-col gap-0.5">{noPutts ? <span>{capturePutts}</span> : <><span>{trs('P3:')} {fmtPct(stats.gir_pct_par3, 0)}</span><span>{trs('P4:')} {fmtPct(stats.gir_pct_par4, 0)}</span><span>{trs('P5:')} {fmtPct(stats.gir_pct_par5, 0)}</span></>}{coverage}</span>} />
-      <KPICard icon={<Target className="h-5 w-5 text-primary" />} label={trs("Scrambling")} value={scrambling.value} sub={scrambling.sub} locked={!canViewStats} />
+      <KPICard icon={<Target className="h-5 w-5 text-primary" />} label={trs("Scrambling")} value={scrambling.value} sub={scrambling.sub} locked={!canViewStats} note={missingPutts ? trs('2 putts en cada hoyo: sin captura. No cuenta en GIR, putts ni scrambling.') : undefined} />
       <KPICard icon={<Circle className="h-5 w-5 text-primary" />} label={trs("Putts por GIR")} value={noPutts ? '—' : fmtAvg(stats.avg_putts_per_gir, 2)} sub={<span className="flex flex-col gap-0.5">{noPutts ? <span>{capturePutts}</span> : <><span>{trs('1-putt:')} {fmtPct(stats.pct_one_putt, 0)}</span><span>{trs('3-putt+:')} {fmtPct(stats.pct_three_putt_plus, 0)}</span><span className="font-bold">{trs("Avg/ronda:")}{' '}{fmtAvg(stats.avg_putts_per_round, 1)}</span></>}{coverage}</span>} />
-      <KPICard icon={<Feather className="h-5 w-5 text-emerald-500" />} label="% Birdies" value={fmtPct(birdiesPct)} sub={`Total: ${stats.birdies_count} birdies`} locked={!canViewStats} />
-      <KPICard icon={<Minus className="h-5 w-5 text-muted-foreground" />} label={`% ${trs("Pares")}`} value={fmtPct(parsPct)} sub={`Bogeys: ${fmtPct(bogeysPct, 0)}`} locked={!canViewStats} className="col-span-2 md:col-span-1" />
+      <KPICard icon={<Feather className="h-5 w-5 text-emerald-500" />} label={trs('% Birdies')} value={fmtPct(birdiesPct)} sub={trs('Total: {n} birdies').replace('{n}', String(stats.birdies_count))} locked={!canViewStats} secondary={{ icon: <Minus className="h-5 w-5 text-muted-foreground" />, label: `% ${trs('Pares')}`, value: fmtPct(parsPct), sub: `${trs('Bogeys:')} ${fmtPct(bogeysPct, 0)}` }} />
     </div>
-    {missingPutts && <p className="text-xs text-muted-foreground mt-2">{trs('Las rondas con 2 putts en todos los hoyos se consideran sin putts capturados y no entran en G.I.R., putts ni scrambling.')}</p>}
+  );
+}
+
+type KPIContentProps = { icon: React.ReactNode; label: string; value: string; sub?: React.ReactNode; locked?: boolean; compact?: boolean };
+
+function KPIContent({ icon, label, value, sub, locked, compact }: KPIContentProps) {
+  return (
+    <>
+      <div className={cn("flex items-center justify-center gap-2", compact ? "mb-0.5" : "mb-1")}>{icon}<span className="text-xs text-muted-foreground">{label}</span></div>
+      <div className="relative">
+        <p className={cn("text-2xl font-bold text-center", compact && "leading-7", locked && "blur-sm select-none")}>{value}</p>
+        {locked && <Lock className="h-4 w-4 text-muted-foreground absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />}
+      </div>
+      {sub && <div className={cn("text-xs text-muted-foreground text-center", compact ? "mt-0.5 leading-tight" : "mt-1")}>{sub}</div>}
     </>
   );
 }
 
-function KPICard({ icon, label, value, sub, locked, className }: { icon: React.ReactNode; label: string; value: string; sub?: React.ReactNode; locked?: boolean; className?: string }) {
+function KPICard({ icon, label, value, sub, locked, note, secondary }: KPIContentProps & { note?: string; secondary?: Omit<KPIContentProps, 'locked' | 'compact'> }) {
   return (
-    <Card className={cn("rounded-xl p-4 shadow-sm relative text-center min-w-0", className)}>
-      <div className="flex items-center justify-center gap-2 mb-1">{icon}<span className="text-xs text-muted-foreground">{label}</span></div>
-      <div className="relative">
-        <p className={cn("text-2xl font-bold text-center", locked && "blur-sm select-none")}>{value}</p>
-        {locked && <Lock className="h-4 w-4 text-muted-foreground absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />}
-      </div>
-      {sub && <div className="text-xs text-muted-foreground mt-1 text-center">{sub}</div>}
+    <Card className={cn("rounded-xl shadow-sm relative text-center min-w-0 flex flex-col", secondary ? "p-3" : "p-4")}>
+      <KPIContent icon={icon} label={label} value={value} sub={sub} locked={locked} compact={Boolean(secondary)} />
+      {note && <p className="mt-auto pt-2 text-[11px] leading-3 text-muted-foreground">{note}</p>}
+      {secondary && <div className="border-t border-border mt-2 pt-2"><KPIContent {...secondary} locked={locked} compact /></div>}
     </Card>
   );
 }
