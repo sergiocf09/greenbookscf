@@ -24,6 +24,7 @@ import {
 
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
+import BullseyeIcon from '@/components/icons/BullseyeIcon';
 
 /* ═══════════════ INLINE STATS VIEW ═══════════════ */
 export const StatsInlineView: React.FC = () => {
@@ -364,7 +365,7 @@ function Milestones({ milestones: m, roundsPlayed, courseName }: { milestones: P
     { emoji: '🏌️', label: trs("Rondas jugadas"), value: roundsPlayed },
     { emoji: '👥', label: 'Contrincantes', value: m.unique_opponents },
     { emoji: '⛳', label: trs("Hoyos jugados"), value: m.total_holes },
-    { emoji: '⛳', label: 'Hole in One', value: m.holes_in_one > 0 ? m.holes_in_one : '0', special: m.holes_in_one > 0 },
+    { emoji: '__bullseye', label: 'Hole in One', value: m.holes_in_one > 0 ? m.holes_in_one : '0', special: m.holes_in_one > 0 },
     { emoji: '🏖️', label: trs('Sand Saves'), value: m.sand_saves, zero: true },
     { emoji: '🏌️‍♂️', label: '\n', value: `${m.rounds_no_bogey}`, sub: 'Doble Bogey+ Free', zero: true },
     { emoji: '__arrow_down_green', label: '\n', value: m.rounds_sub_80, sub: trs("Rondas < 80's"), zero: true },
@@ -397,6 +398,8 @@ function Milestones({ milestones: m, roundsPlayed, courseName }: { milestones: P
                     <MoveRight className="w-6 h-6 text-amber-500 animate-pulse" style={{ animationDuration: '1.5s' }} />
                   ) : it.emoji === '__arrow_up_red' ? (
                     <TrendingUp className="w-6 h-6 text-red-400 animate-bounce" style={{ animationDuration: '2s' }} />
+                  ) : it.emoji === '__bullseye' ? (
+                    <BullseyeIcon className="h-6 w-6" />
                   ) : (
                     <span className="text-2xl">{it.emoji}</span>
                   )}
