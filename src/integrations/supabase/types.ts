@@ -3226,6 +3226,8 @@ export type Database = {
           best_round_date: string
           best_round_score: number
           birdie_streak_best: number
+          birdie_streak_course: string
+          birdie_streak_occurrences: number
           birdies_total: number
           eagles_total: number
           handicap_delta: number

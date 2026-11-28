@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useSubscription } from '@/hooks/useSubscription';
 import { usePlayerStats, type PlayerStats, type PlayerMilestone, type CourseSummary, type HoleAvg, type RecentRound } from '@/hooks/usePlayerStats';
 import { isPaywallActive } from '@/lib/paywallConfig';
-import { fmtPct, fmtAvg, fmtVsPar, vsParColor, scramblingKPI } from '@/lib/statsFormatters';
+import { fmtPct, fmtAvg, fmtVsPar, vsParColor, scramblingKPI, birdieStreakDetail } from '@/lib/statsFormatters';
 import { getNumDifferentialsToUse } from '@/lib/usgaHandicap';
 import { useUSGAHandicap } from '@/hooks/useUSGAHandicap';
 import { Card } from '@/components/ui/card';
@@ -359,7 +359,7 @@ function Milestones({ milestones: m, roundsPlayed, courseName }: { milestones: P
     { emoji: '🦅', label: trs("Águilas"), value: m.eagles_total, zero: true },
     { emoji: '🐦', label: 'Birdies', value: m.birdies_total, zero: true },
     { emoji: '🏆', label: trs("Mejor ronda"), value: m.best_round_score != null ? `${m.best_round_score}` : '—', sub: m.best_round_course ?? undefined },
-    { emoji: '🔥', label: trs("Mejor racha"), value: `${m.birdie_streak_best}`, sub: trs("Birdies seguidos"), zero: true },
+    { emoji: '🔥', label: trs("Mejor racha"), value: `${m.birdie_streak_best}`, sub: trs("Birdies seguidos"), detail: birdieStreakDetail(m.birdie_streak_best, m.birdie_streak_occurrences, m.birdie_streak_course, trs), zero: true },
     ...(courseName ? [] : [{ emoji: '📍', label: trs("Campos jugados"), value: m.unique_courses }]),
     { emoji: '🏌️', label: trs("Rondas jugadas"), value: roundsPlayed },
     { emoji: '👥', label: 'Contrincantes', value: m.unique_opponents },
@@ -371,7 +371,7 @@ function Milestones({ milestones: m, roundsPlayed, courseName }: { milestones: P
     { emoji: '__arrow_right_amber', label: '\n', value: m.rounds_sub_90 - m.rounds_sub_80, sub: trs("Rondas 80–89"), zero: true },
     { emoji: '__arrow_up_red', label: '\n', value: m.rounds_sub_100 - m.rounds_sub_90, sub: trs("Rondas 90–99"), zero: true },
     { emoji: '💯', label: '> 100', value: m.rounds_100_plus ?? 0, zero: true },
-  ] as Array<{ emoji: string; label: string; value: string | number; sub?: string; zero?: boolean; special?: boolean }>;
+  ] as Array<{ emoji: string; label: string; value: string | number; sub?: string; detail?: string; zero?: boolean; special?: boolean }>;
 
 
   return (
@@ -404,6 +404,7 @@ function Milestones({ milestones: m, roundsPlayed, courseName }: { milestones: P
                </div>
                {it.sub && <p className="text-muted-foreground leading-tight text-sm">{it.sub}</p>}
                <p className="text-muted-foreground leading-tight text-sm">{trs(String(it.label))}</p>
+               {it.detail && <p className="text-muted-foreground text-[11px] leading-tight mt-0.5 break-words">{it.detail}</p>}
              </div>
           );
         })}

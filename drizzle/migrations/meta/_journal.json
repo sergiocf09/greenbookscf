@@ -309,6 +309,13 @@
       "when": 1795896115232,
       "tag": "0043_player_milestones_sand_saves",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1795896517258,
+      "tag": "0044_player_milestones_birdie_streak_detail",
+      "breakpoints": true
     }
   ]
 }

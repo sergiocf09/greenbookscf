@@ -28,6 +28,17 @@ export function scramblingKPI(
   };
 }
 
+export function birdieStreakDetail(
+  best: number,
+  occurrences: number,
+  course: string | null | undefined,
+  translate: (phrase: string) => string = phrase => phrase,
+): string | undefined {
+  if (best <= 0 || occurrences <= 0) return undefined;
+  if (occurrences === 1) return course ?? undefined;
+  return translate('{n} veces').replace('{n}', String(occurrences));
+}
+
 export function fmtVsPar(value: number | null | undefined): string {
   if (value === null || value === undefined || isNaN(value)) return '—';
   const n = Number(value);

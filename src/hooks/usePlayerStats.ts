@@ -56,6 +56,10 @@ export interface PlayerMilestone {
   rounds_100_plus: number;
   /** Sandy Par markers on holes scored gross par or better. */
   sand_saves: number;
+  /** Course of the only round reaching the best birdie streak. */
+  birdie_streak_course: string | null;
+  /** Completed rounds reaching the best birdie streak. */
+  birdie_streak_occurrences: number;
 }
 
 export interface CourseSummary {
