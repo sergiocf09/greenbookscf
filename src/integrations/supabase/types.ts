@@ -22,9 +22,10 @@ export type Database = {
           last_used_at: string | null
           name: string
           owner_profile_id: string
-          template_json: Json
+          template_json: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -32,7 +33,7 @@ export type Database = {
           last_used_at?: string | null
           name: string
           owner_profile_id: string
-          template_json?: Json
+          template_json?: NonNullable<Json>
           updated_at?: string
         }
         Update: {
@@ -42,7 +43,7 @@ export type Database = {
           last_used_at?: string | null
           name?: string
           owner_profile_id?: string
-          template_json?: Json
+          template_json?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: [
@@ -69,6 +70,7 @@ export type Database = {
           round_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           bet_type: Database["public"]["Enums"]["bet_type"]
@@ -125,6 +127,7 @@ export type Database = {
           created_at: string
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           course_id: string
           created_at?: string
@@ -165,6 +168,7 @@ export type Database = {
           yards_white: number | null
           yards_yellow: number | null
         }
+        ComputedFields: never
         Insert: {
           course_id: string
           hole_number: number
@@ -208,6 +212,7 @@ export type Database = {
           slope_rating: number
           tee_color: string
         }
+        ComputedFields: never
         Insert: {
           course_id: string
           course_rating?: number
@@ -241,6 +246,7 @@ export type Database = {
           profile_id: string
           reason: string
         }
+        ComputedFields: never
         Insert: {
           course_id: string
           created_at?: string
@@ -272,7 +278,7 @@ export type Database = {
       }
       cross_bet_invitations: {
         Row: {
-          bet_config_proposal: Json
+          bet_config_proposal: NonNullable<Json>
           cancelled_by_profile_id: string | null
           created_at: string
           id: string
@@ -283,8 +289,9 @@ export type Database = {
           target_profile_id: string
           was_accepted: boolean
         }
+        ComputedFields: never
         Insert: {
-          bet_config_proposal?: Json
+          bet_config_proposal?: NonNullable<Json>
           cancelled_by_profile_id?: string | null
           created_at?: string
           id?: string
@@ -296,7 +303,7 @@ export type Database = {
           was_accepted?: boolean
         }
         Update: {
-          bet_config_proposal?: Json
+          bet_config_proposal?: NonNullable<Json>
           cancelled_by_profile_id?: string | null
           created_at?: string
           id?: string
@@ -362,6 +369,7 @@ export type Database = {
           strokes_advantage: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           advantage_side?: string
           created_at?: string
@@ -468,6 +476,7 @@ export type Database = {
           leaderboard_id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           color?: string
           created_at?: string
@@ -503,6 +512,7 @@ export type Database = {
           status: string
           template_name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error_message?: string | null
@@ -535,6 +545,7 @@ export type Database = {
           transactional_email_ttl_minutes: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           auth_email_ttl_minutes?: number
           batch_size?: number
@@ -563,6 +574,7 @@ export type Database = {
           token: string
           used_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -586,6 +598,7 @@ export type Database = {
           group_id: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           added_at?: string
           friend_profile_id: string
@@ -625,6 +638,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           emoji?: string
@@ -661,6 +675,7 @@ export type Database = {
           owner_profile_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           friend_profile_id: string
@@ -708,6 +723,7 @@ export type Database = {
           source_course_id: number | null
           source_course_key: string | null
         }
+        ComputedFields: never
         Insert: {
           country?: string
           course_rating?: number | null
@@ -757,6 +773,7 @@ export type Database = {
           id: string
           round_id: string
         }
+        ComputedFields: never
         Insert: {
           conversion_deadline?: string | null
           converted_profile_id?: string | null
@@ -812,6 +829,7 @@ export type Database = {
           slope_rating: number | null
           tee_color: string | null
         }
+        ComputedFields: never
         Insert: {
           adjusted_gross_score?: number | null
           course_rating?: number | null
@@ -866,6 +884,7 @@ export type Database = {
           marker_count: number
           marker_type: Database["public"]["Enums"]["marker_type"]
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           hole_score_id: string
@@ -907,6 +926,7 @@ export type Database = {
           strokes_received: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           confirmed?: boolean
           created_at?: string
@@ -950,17 +970,18 @@ export type Database = {
           action: string
           actor_profile_id: string | null
           created_at: string
-          details: Json
+          details: NonNullable<Json>
           id: string
           leaderboard_id: string
           round_date: string | null
           round_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_profile_id?: string | null
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
           leaderboard_id: string
           round_date?: string | null
@@ -970,7 +991,7 @@ export type Database = {
           action?: string
           actor_profile_id?: string | null
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
           leaderboard_id?: string
           round_date?: string | null
@@ -1004,13 +1025,14 @@ export type Database = {
           end_date: string | null
           id: string
           name: string
-          rules_json: Json
-          scoring_modes: Json
+          rules_json: NonNullable<Json>
+          scoring_modes: NonNullable<Json>
           start_date: string
           status: string
           type: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           code?: string
           competition_type?: string
@@ -1021,8 +1043,8 @@ export type Database = {
           end_date?: string | null
           id?: string
           name: string
-          rules_json?: Json
-          scoring_modes?: Json
+          rules_json?: NonNullable<Json>
+          scoring_modes?: NonNullable<Json>
           start_date?: string
           status?: string
           type?: string
@@ -1038,8 +1060,8 @@ export type Database = {
           end_date?: string | null
           id?: string
           name?: string
-          rules_json?: Json
-          scoring_modes?: Json
+          rules_json?: NonNullable<Json>
+          scoring_modes?: NonNullable<Json>
           start_date?: string
           status?: string
           type?: string
@@ -1071,6 +1093,7 @@ export type Database = {
           source_round_id: string | null
           tee_color: string | null
         }
+        ComputedFields: never
         Insert: {
           cup_team_id?: string | null
           guest_color?: string | null
@@ -1134,8 +1157,8 @@ export type Database = {
       }
       leaderboard_prizes: {
         Row: {
-          awards: Json
-          config: Json
+          awards: NonNullable<Json>
+          config: NonNullable<Json>
           created_at: string
           final_payouts: Json | null
           finalized_at: string | null
@@ -1143,9 +1166,10 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          awards?: Json
-          config?: Json
+          awards?: NonNullable<Json>
+          config?: NonNullable<Json>
           created_at?: string
           final_payouts?: Json | null
           finalized_at?: string | null
@@ -1154,8 +1178,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          awards?: Json
-          config?: Json
+          awards?: NonNullable<Json>
+          config?: NonNullable<Json>
           created_at?: string
           final_payouts?: Json | null
           finalized_at?: string | null
@@ -1181,6 +1205,7 @@ export type Database = {
           leaderboard_id: string
           round_id: string
         }
+        ComputedFields: never
         Insert: {
           added_at?: string
           added_by: string
@@ -1234,6 +1259,7 @@ export type Database = {
           round_id: string
           stableford_total: number | null
         }
+        ComputedFields: never
         Insert: {
           computed_at?: string
           gross_total?: number | null
@@ -1300,6 +1326,7 @@ export type Database = {
           segment: string
           to_profile_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           bet_type: Database["public"]["Enums"]["bet_type"]
@@ -1358,6 +1385,7 @@ export type Database = {
           profile_id: string
           ranking_id: string
         }
+        ComputedFields: never
         Insert: {
           added_by: string
           id?: string
@@ -1404,6 +1432,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           creator_id: string
@@ -1437,6 +1466,7 @@ export type Database = {
           round_id: string
           value_per_point: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1477,6 +1507,7 @@ export type Database = {
           total_strokes: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           average_putts?: number | null
           fir_percentage?: number | null
@@ -1529,6 +1560,7 @@ export type Database = {
           total_won_by_b: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           last_played_at?: string | null
@@ -1595,6 +1627,7 @@ export type Database = {
           updated_at: string
           year: number | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -1649,6 +1682,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_color?: string
           created_at?: string
@@ -1685,16 +1719,17 @@ export type Database = {
           created_at: string
           event_type: string
           id: string
-          payload: Json
+          payload: NonNullable<Json>
           round_id: string
           target_player_id: string | null
         }
+        ComputedFields: never
         Insert: {
           actor_id?: string | null
           created_at?: string
           event_type: string
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           round_id: string
           target_player_id?: string | null
         }
@@ -1703,7 +1738,7 @@ export type Database = {
           created_at?: string
           event_type?: string
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           round_id?: string
           target_player_id?: string | null
         }
@@ -1743,6 +1778,7 @@ export type Database = {
           started_at: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           ended_at?: string | null
           error_message?: string | null
@@ -1769,7 +1805,7 @@ export type Database = {
       }
       round_cross_bets: {
         Row: {
-          bet_config: Json
+          bet_config: NonNullable<Json>
           created_at: string
           id: string
           initiator_profile_id: string
@@ -1778,8 +1814,9 @@ export type Database = {
           target_profile_id: string
           target_round_player_id: string | null
         }
+        ComputedFields: never
         Insert: {
-          bet_config?: Json
+          bet_config?: NonNullable<Json>
           created_at?: string
           id?: string
           initiator_profile_id: string
@@ -1789,7 +1826,7 @@ export type Database = {
           target_round_player_id?: string | null
         }
         Update: {
-          bet_config?: Json
+          bet_config?: NonNullable<Json>
           created_at?: string
           id?: string
           initiator_profile_id?: string
@@ -1842,6 +1879,7 @@ export type Database = {
           profile_id: string
           round_id: string
         }
+        ComputedFields: never
         Insert: {
           exited_at?: string
           profile_id: string
@@ -1876,6 +1914,7 @@ export type Database = {
           id: string
           round_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           group_number?: number
@@ -1908,6 +1947,7 @@ export type Database = {
           strokes_given_by_a: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1970,6 +2010,7 @@ export type Database = {
           round_id: string
           tee_color: string | null
         }
+        ComputedFields: never
         Insert: {
           added_by_profile_id?: string | null
           attested_at?: string | null
@@ -2059,15 +2100,16 @@ export type Database = {
           created_at: string
           id: string
           round_id: string
-          snapshot_json: Json
+          snapshot_json: NonNullable<Json>
           snapshot_version: number
         }
+        ComputedFields: never
         Insert: {
           closed_at?: string
           created_at?: string
           id?: string
           round_id: string
-          snapshot_json: Json
+          snapshot_json: NonNullable<Json>
           snapshot_version?: number
         }
         Update: {
@@ -2075,7 +2117,7 @@ export type Database = {
           created_at?: string
           id?: string
           round_id?: string
-          snapshot_json?: Json
+          snapshot_json?: NonNullable<Json>
           snapshot_version?: number
         }
         Relationships: [
@@ -2106,6 +2148,7 @@ export type Database = {
           tee_color: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           attested_at?: string | null
           attested_by?: string | null
@@ -2178,6 +2221,7 @@ export type Database = {
           use_handicap: boolean
           use_per_set_amounts: boolean
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           cobro?: string
@@ -2225,6 +2269,7 @@ export type Database = {
           team2_player1_id: string
           team2_player2_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -2264,6 +2309,7 @@ export type Database = {
           player_b_profile_id: string
           strokes_a_gives_b_current: number
         }
+        ComputedFields: never
         Insert: {
           id?: string
           last_round_id?: string | null
@@ -2318,6 +2364,7 @@ export type Database = {
           strokes_a_gives_b_next: number
           strokes_a_gives_b_used: number
         }
+        ComputedFields: never
         Insert: {
           back_main_winner: string
           carry_front_main?: boolean
@@ -2379,6 +2426,7 @@ export type Database = {
           starts_at: string
           stripe_session_id: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_paid?: number | null
           created_at?: string
@@ -2417,6 +2465,7 @@ export type Database = {
           metadata: Json | null
           reason: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -2450,6 +2499,7 @@ export type Database = {
           team_b_player2_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           bet_type: Database["public"]["Enums"]["bet_type"]
@@ -2540,6 +2590,7 @@ export type Database = {
           value_per_point: number
           variant: string
         }
+        ComputedFields: never
         Insert: {
           back_amount?: number | null
           birdie_multiplier?: boolean
@@ -2603,6 +2654,7 @@ export type Database = {
           timing: string
           use_handicap: boolean
         }
+        ComputedFields: never
         Insert: {
           amount_per_hole?: number
           carryover?: boolean
@@ -2658,6 +2710,7 @@ export type Database = {
           went_solo: boolean
           wolf_player_id: string
         }
+        ComputedFields: never
         Insert: {
           all_in_amount?: number | null
           carryover_holes?: number
@@ -2748,7 +2801,10 @@ export type Database = {
         Args: { p_round_player_id: string }
         Returns: undefined
       }
-      backfill_handicap_history_from_rounds: { Args: never; Returns: Json }
+      backfill_handicap_history_from_rounds: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       begin_round_close_attempt: {
         Args: { p_lock_seconds?: number; p_round_id: string }
         Returns: Json
@@ -2757,9 +2813,18 @@ export type Database = {
         Args: { p_profile_a: string; p_profile_b: string }
         Returns: boolean
       }
-      can_access_full_history: { Args: never; Returns: boolean }
-      can_create_leaderboard: { Args: never; Returns: boolean }
-      can_create_round_as_organizer: { Args: never; Returns: boolean }
+      can_access_full_history: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      can_create_leaderboard: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      can_create_round_as_organizer: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       can_view_leaderboard: {
         Args: { _leaderboard_id: string }
         Returns: boolean
@@ -2768,8 +2833,14 @@ export type Database = {
         Args: { p_invitation_id: string }
         Returns: undefined
       }
-      cleanup_abandoned_setup_rounds: { Args: never; Returns: number }
-      cleanup_expired_guest_sessions: { Args: never; Returns: undefined }
+      cleanup_abandoned_setup_rounds: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      cleanup_expired_guest_sessions: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       close_leaderboard: {
         Args: { p_leaderboard_id: string }
         Returns: boolean
@@ -2838,8 +2909,14 @@ export type Database = {
         Args: { p_round_id: string }
         Returns: undefined
       }
-      delete_user_account: { Args: never; Returns: undefined }
-      email_queue_dispatch: { Args: never; Returns: undefined }
+      delete_user_account: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      email_queue_dispatch: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       enqueue_auto_close_notification: {
         Args: { p_round_id: string }
         Returns: undefined
@@ -2852,7 +2929,10 @@ export type Database = {
         Args: { p_round_id: string }
         Returns: undefined
       }
-      execute_auto_close_pending: { Args: never; Returns: number }
+      execute_auto_close_pending: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       finalize_round_bets: {
         Args: { p_ledger: Json; p_round_id: string }
         Returns: undefined
@@ -2933,7 +3013,7 @@ export type Database = {
         }[]
       }
       get_friend_handicap_ranking_stats: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           avatar_color: string
           avg_gross_score: number
@@ -2947,7 +3027,7 @@ export type Database = {
         }[]
       }
       get_friends_live_rounds: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           avatar_color: string
           birdie_holes: number[]
@@ -3125,7 +3205,7 @@ export type Database = {
         }[]
       }
       get_my_cross_bet_history: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           course_name: string
           cross_bet_id: string
@@ -3143,7 +3223,7 @@ export type Database = {
         }[]
       }
       get_my_friend_groups: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           group_emoji: string
@@ -3157,7 +3237,7 @@ export type Database = {
         }[]
       }
       get_my_friends: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           avatar_color: string
           created_at: string
@@ -3169,7 +3249,7 @@ export type Database = {
         }[]
       }
       get_my_pending_auto_close_rounds: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           all_players_complete: boolean
           course_name: string
@@ -3181,7 +3261,7 @@ export type Database = {
         }[]
       }
       get_my_pending_cross_invitations: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           bet_config_proposal: Json
           course_name: string
@@ -3195,11 +3275,17 @@ export type Database = {
           round_id: string
         }[]
       }
-      get_my_profile_id: { Args: never; Returns: string }
-      get_organizer_rounds_closed_count: { Args: never; Returns: number }
-      get_participated_rounds_closed_count: { Args: never; Returns: number }
+      get_my_profile_id: { Args: Record<PropertyKey, never>; Returns: string }
+      get_organizer_rounds_closed_count: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      get_participated_rounds_closed_count: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       get_pending_attestations: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           course_name: string
           organizer_name: string
@@ -3209,7 +3295,7 @@ export type Database = {
         }[]
       }
       get_player_courses_summary: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           avg_score: number
           best_score: number
@@ -3388,7 +3474,10 @@ export type Database = {
         }
         Returns: undefined
       }
-      mark_auto_close_pending: { Args: never; Returns: number }
+      mark_auto_close_pending: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       merge_bet_config_changes: {
         Args: { p_base: Json; p_local: Json; p_remote: Json }
         Returns: Json
@@ -3415,8 +3504,14 @@ export type Database = {
           read_ct: number
         }[]
       }
-      rebuild_all_missing_sliding_history: { Args: never; Returns: Json }
-      rebuild_all_pvp_from_snapshots: { Args: never; Returns: Json }
+      rebuild_all_missing_sliding_history: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      rebuild_all_pvp_from_snapshots: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       rebuild_round_financials_from_snapshot: {
         Args: { p_round_id: string }
         Returns: undefined
@@ -3425,8 +3520,14 @@ export type Database = {
         Args: { p_round_id: string }
         Returns: Json
       }
-      rebuild_snapshot_balances_from_ledger: { Args: never; Returns: Json }
-      rebuild_snapshot_bilateral_handicaps: { Args: never; Returns: Json }
+      rebuild_snapshot_balances_from_ledger: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      rebuild_snapshot_bilateral_handicaps: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       recalculate_league: {
         Args: { p_leaderboard_id: string }
         Returns: number
