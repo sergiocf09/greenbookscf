@@ -1493,7 +1493,9 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
           unidades.push({ marker: 'unidadGenerica', ...UNIT_LABELS.unidadGenerica, holeNumber: score.holeNumber });
         }
       });
-      return { player, unidades, total: unidades.length };
+      // Eagle counts as 2 units and albatross as 3, matching the units engine
+      const total = unidades.reduce((n, u) => n + (u.marker === 'eagle' ? 2 : u.marker === 'albatross' ? 3 : 1), 0);
+      return { player, unidades, total };
     });
 
     const totalUnidades = playerData.reduce((s, p) => s + p.total, 0);

@@ -481,7 +481,7 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
   // IMPORTANT: Use confirmedScores to match the calculation engine, not allScores
   const getMarkerDetails = (playerId: string, type: 'units' | 'manchas') => {
     const playerScores = confirmedScores.get(playerId) || [];
-    const details: { holeNumber: number; marker: string; emoji: string; isPositive: boolean; isGeneric?: boolean }[] = [];
+    const details: { holeNumber: number; marker: string; emoji: string; isPositive: boolean; isGeneric?: boolean; weight?: number }[] = [];
     const isBasePlayer = playerId === player.id;
     
     playerScores.forEach(score => {
@@ -494,8 +494,8 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
       if (type === 'units') {
         // Auto-detected units - positive for the player who got them
         if (toPar === -1) details.push({ holeNumber: score.holeNumber, marker: 'Birdie', emoji: '🐦', isPositive: isBasePlayer });
-        if (toPar === -2) details.push({ holeNumber: score.holeNumber, marker: 'Águila', emoji: '🦅', isPositive: isBasePlayer });
-        if (toPar <= -3) details.push({ holeNumber: score.holeNumber, marker: 'Albatros', emoji: '🦢', isPositive: isBasePlayer });
+        if (toPar === -2) details.push({ holeNumber: score.holeNumber, marker: 'Águila', emoji: '🦅', isPositive: isBasePlayer, weight: 2 });
+        if (toPar <= -3) details.push({ holeNumber: score.holeNumber, marker: 'Albatros', emoji: '🦢', isPositive: isBasePlayer, weight: 3 });
         // Manual units - only if strokes is valid
         if (score.markers?.sandyPar) details.push({ holeNumber: score.holeNumber, marker: 'Sandy Par', emoji: '🏖️', isPositive: isBasePlayer });
         if (score.markers?.aquaPar) details.push({ holeNumber: score.holeNumber, marker: 'Aqua Par', emoji: '💧', isPositive: isBasePlayer });
@@ -1800,7 +1800,7 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
         {allDetails.length > 0 ? (
           <div className="flex flex-wrap gap-1">
             {allDetails.map((d, i) => {
-              const value = d.isGeneric ? genericValue : standardValue;
+              const value = (d.isGeneric ? genericValue : standardValue) * (d.weight ?? 1);
               return (
                 <span 
                   key={i} 
