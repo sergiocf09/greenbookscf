@@ -1,4 +1,7 @@
 # Roadmap — English translation
+## Historical wager classification
+- [x] Removed the artificial Otros wager; preserved frozen balances and exposed discrepancies separately with date, course, rival, recorded/itemized amounts. Sergio’s five differences across four rounds sum to -880; fifteen focused tests and authenticated phone/desktop checks pass, including rival/time filters, without overflow or runtime errors.
+- [ ] Attribute legacy differences to wagers only when their original settlement evidence becomes available; existing frozen balances and ledger disagree, so category allocation cannot be inferred safely. No financial records rewritten.
 ## League member linking regression
 - [x] Restore handicap preview for active members organizing the selected round (0042), retaining creator-only candidate discovery. Six authenticated permission tests and nineteen league regressions pass; 360px UI links fixed/variable rounds with HCP 14/8, reads them back after reload and shows the audit entry. No runtime errors; build OK. Temporary fixtures removed; real rounds untouched.
 ## League handicap mode

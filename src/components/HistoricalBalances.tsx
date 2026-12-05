@@ -58,6 +58,8 @@ import { formatPlayerName } from '@/lib/playerInput';
 import { fetchCrossHistory, crossHistoryTotal, type CrossHistoryLine } from '@/lib/crossBetHistory';
 import { fetchTournamentWinnings, tournamentWinningsTotal, type TournamentWinningLine } from '@/lib/tournamentWinnings';
 import { ChevronDown } from 'lucide-react';
+import { historicalBalanceDiscrepancies, type HistoricalBalanceDiscrepancy } from '@/lib/historicalBalanceDiscrepancies';
+import { HistoricalDiscrepancies } from '@/components/balances/HistoricalDiscrepancies';
 
 interface RivalBalance {
   id: string;
@@ -756,8 +758,8 @@ export const HistoricalBalances = React.forwardRef<HTMLDivElement, HistoricalBal
     return { cumulativePoints, cumulativeTicks, monthlyPoints };
   }, [myRounds, evolutionFilter, evolutionRivalFilter, allSnapshots, profile, dateLocale, crossHistory]);
 
-  const betCategoryData = useMemo((): BetCategoryData[] => {
-    if (!profile) return [];
+  const betReport = useMemo((): { categories: BetCategoryData[]; discrepancies: HistoricalBalanceDiscrepancy[] } => {
+    if (!profile) return { categories: [], discrepancies: [] };
 
     // Filtro de tiempo
     const now = new Date();
@@ -770,6 +772,7 @@ export const HistoricalBalances = React.forwardRef<HTMLDivElement, HistoricalBal
       : null;
 
     const categoryMap = new Map<string, BetCategoryData>();
+    const discrepancies: HistoricalBalanceDiscrepancy[] = [];
 
     /** Acumula un monto en una categoría (y su desglose por rival) */
     const addToCategory = (
@@ -789,7 +792,8 @@ export const HistoricalBalances = React.forwardRef<HTMLDivElement, HistoricalBal
           byRival: new Map(),
         });
       }
-      const catData = categoryMap.get(category)!;
+      const catData = categoryMap.get(category);
+      if (!catData) return;
       catData.totalAmount += amount;
       if (incident === 'won') catData.incidentsWon += 1;
       if (incident === 'lost') catData.incidentsLost += 1;
@@ -805,7 +809,8 @@ export const HistoricalBalances = React.forwardRef<HTMLDivElement, HistoricalBal
             incidentsLost: 0,
           });
         }
-        const rivalData = catData.byRival.get(rivalKey)!;
+        const rivalData = catData.byRival.get(rivalKey);
+        if (!rivalData) return;
         rivalData.amount += amount;
         if (incident === 'won') rivalData.incidentsWon += 1;
         if (incident === 'lost') rivalData.incidentsLost += 1;
@@ -819,8 +824,6 @@ export const HistoricalBalances = React.forwardRef<HTMLDivElement, HistoricalBal
       if (!userPlayer) continue;
 
       const userId = userPlayer.id;
-      // Suma atribuida por rival dentro de esta ronda (para reconciliar con vsBalances)
-      const attributedByRivalId = new Map<string, number>();
 
       for (const entry of snap.ledger) {
         const isWinner = entry.toPlayerId === userId;
@@ -838,8 +841,6 @@ export const HistoricalBalances = React.forwardRef<HTMLDivElement, HistoricalBal
         const rivalPlayer = snap.players.find((p: any) => p.id === rivalId);
         const rivalProfileId = rivalPlayer?.profileId ?? null;
 
-        attributedByRivalId.set(rivalId, (attributedByRivalId.get(rivalId) ?? 0) + amount);
-
         // Filtro por rival (seleccionable desde la pantalla inicial)
         if (betsRivalFilter !== 'all' && rivalProfileId !== betsRivalFilter) continue;
         // Las apuestas de parejas liquidan por pareja (50/50), así que cada
@@ -855,32 +856,9 @@ export const HistoricalBalances = React.forwardRef<HTMLDivElement, HistoricalBal
         );
       }
 
-      // Reconciliación: si el ledger de la ronda no cubre todo el balance
-      // registrado contra un rival, el faltante se agrupa en "Otros".
-      const userBalance = (snap.balances as any[]).find((b: any) => b.playerId === userId);
-      for (const vb of (userBalance?.vsBalances ?? []) as any[]) {
-        const rivalId = vb.rivalId as string;
-        const expected = Number(vb.netAmount) || 0;
-        const attributed = attributedByRivalId.get(rivalId) ?? 0;
-        const residual = Math.round((expected - attributed) * 100) / 100;
-        if (residual === 0) continue;
-
-        const rivalPlayer = snap.players.find((p: any) => p.id === rivalId);
-        const rivalProfileId = rivalPlayer?.profileId ?? null;
-        if (betsRivalFilter !== 'all' && rivalProfileId !== betsRivalFilter) continue;
-
-        addToCategory(
-          'Otros',
-          residual,
-          false,
-          {
-            id: rivalId,
-            name: (vb.rivalName as string) ?? rivalPlayer?.name ?? 'Rival',
-            profileId: rivalProfileId,
-          },
-          null
-        );
-      }
+      // Frozen balance discrepancies are not a wager category.
+      discrepancies.push(...historicalBalanceDiscrepancies(snap, userId).filter(row =>
+        betsRivalFilter === 'all' || row.rivalProfileId === betsRivalFilter));
     }
 
 
@@ -892,9 +870,12 @@ export const HistoricalBalances = React.forwardRef<HTMLDivElement, HistoricalBal
         { id: line.rival_profile_id, name: line.rival_name, profileId: line.rival_profile_id },
         INCIDENT_CATEGORIES.has(category) ? (line.net_amount > 0 ? 'won' : 'lost') : null);
     }
-    return Array.from(categoryMap.values())
-      .sort((a, b) => b.totalAmount - a.totalAmount);
+    return {
+      categories: Array.from(categoryMap.values()).sort((a, b) => b.totalAmount - a.totalAmount),
+      discrepancies: discrepancies.sort((a, b) => b.date.localeCompare(a.date)),
+    };
   }, [allSnapshots, profile, betsTimeFilter, betsRivalFilter, crossHistory]);
+  const betCategoryData = betReport.categories;
 
   /** Lista de rivales disponibles para filtrar (de allSnapshots) */
   const betsRivalOptions = useMemo(() => {
@@ -1796,7 +1777,8 @@ export const HistoricalBalances = React.forwardRef<HTMLDivElement, HistoricalBal
                 <>
                   {/* Resumen global */}
                   {(() => {
-                    const total = betCategoryData.reduce((s, c) => s + c.totalAmount, 0);
+                    const total = betCategoryData.reduce((s, c) => s + c.totalAmount, 0)
+                      + betReport.discrepancies.reduce((s, row) => s + row.difference, 0);
                     const best  = betCategoryData[0];
                     const worst = betCategoryData[betCategoryData.length - 1];
                     return (
@@ -1883,6 +1865,7 @@ export const HistoricalBalances = React.forwardRef<HTMLDivElement, HistoricalBal
                   })()}
                 </>
               )}
+              <HistoricalDiscrepancies rows={betReport.discrepancies} />
             </div>
           ) : (
             /* ── VISTA DETALLE: desglose por rival ── */

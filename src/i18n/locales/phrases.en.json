@@ -1,4 +1,9 @@
 {
+  "Diferencias del registro": "Record discrepancies",
+  "Saldo guardado": "Recorded balance",
+  "Apuestas detalladas": "Itemized bets",
+  "Diferencia": "Difference",
+  "El saldo guardado no coincide con las apuestas detalladas de estas rondas. La diferencia está incluida en el total, pero no se atribuye a una apuesta sin identificar su origen.": "The recorded balance does not match the itemized bets in these rounds. The difference is included in the total, but is not assigned to a bet without identifying its origin.",
   "Scrambling": "Scrambling",
   "2 putts en cada hoyo: sin captura. No cuenta en GIR, putts ni scrambling.": "2 putts on every hole: unrecorded. Excluded from GIR, putting and scrambling.",
   "% Birdies": "% Birdies",
