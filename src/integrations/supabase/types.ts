@@ -875,6 +875,54 @@ export type Database = {
           },
         ]
       }
+      historical_settlement_repairs: {
+        Row: {
+          applied_at: string
+          authorization_note: string
+          authorized_by_profile_id: string
+          campaign: string
+          evidence: NonNullable<Json>
+          inserted_ledger_ids: string[]
+          ledger_before: NonNullable<Json>
+          round_id: string
+          snapshot_after: NonNullable<Json>
+          snapshot_before: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          applied_at?: string
+          authorization_note: string
+          authorized_by_profile_id: string
+          campaign: string
+          evidence: NonNullable<Json>
+          inserted_ledger_ids?: string[]
+          ledger_before: NonNullable<Json>
+          round_id: string
+          snapshot_after: NonNullable<Json>
+          snapshot_before: NonNullable<Json>
+        }
+        Update: {
+          applied_at?: string
+          authorization_note?: string
+          authorized_by_profile_id?: string
+          campaign?: string
+          evidence?: NonNullable<Json>
+          inserted_ledger_ids?: string[]
+          ledger_before?: NonNullable<Json>
+          round_id?: string
+          snapshot_after?: NonNullable<Json>
+          snapshot_before?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "historical_settlement_repairs_authorized_by_profile_id_fkey"
+            columns: ["authorized_by_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hole_markers: {
         Row: {
           created_at: string

@@ -1,0 +1,1 @@
+- Historical financial repairs are maintenance-only, exact-before-value planners backed by private before/after audit rows; never import them into scoring or recalculate closed bets, so an authorized repair cannot become a general history mutation path.
