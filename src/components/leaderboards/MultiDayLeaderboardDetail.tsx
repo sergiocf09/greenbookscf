@@ -16,6 +16,9 @@ import { Label } from '@/components/ui/label';
 import { EditMultiDayConfigDialog } from './EditMultiDayConfigDialog';
 import { MultiDayRosterTab } from './MultiDayRosterTab';
 import { MultiDayTeamsTab } from './MultiDayTeamsTab';
+import { DayRoundStatus, DayRoundGroupsDialog, parseDayRounds, type DayRoundInfo } from './MultiDayDayRounds';
+import { CreateMultiDayRoundDialog } from './CreateMultiDayRoundDialog';
+import { roundGroupsToParticipantGroups } from '@/lib/playGroups';
 import { resolveTeamConfig, type TeamDef } from '@/lib/teamStandings';
 import { PrizeSetupDialog } from './prizes/PrizeSetupDialog';
 import { PrizesPanel, isPrizesPanelVisible } from './prizes/PrizesPanel';
@@ -31,6 +34,7 @@ import { formatPlayerName, disambiguateInitials } from '@/lib/playerInput';
 import type { MultiDayRulesJson } from '@/types/leaderboard';
 import {
   computeAccumulatedStandings,
+  getDayForRoundDate,
   resolveLeaderboardStablefordPoints,
   type DayStanding,
 } from '@/lib/leaderboardAggregation';
@@ -54,6 +58,8 @@ interface Participant {
   guest_initials: string | null;
   guest_color: string | null;
   cup_team_id: string | null;
+  tee_color: string | null;
+  ghost_profile_id: string | null;
   handicap_for_leaderboard: number;
   display_name: string;
   initials: string;
@@ -77,6 +83,10 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
   const [standingsByDay, setStandingsByDay] = useState<Record<number, DayStanding[]>>({});
   const [teams, setTeams] = useState<TeamDef[]>([]);
   const [hasLinkedScores, setHasLinkedScores] = useState(false);
+  const [dayRounds, setDayRounds] = useState<DayRoundInfo[]>([]);
+  const [createDay, setCreateDay] = useState<number | null>(null);
+  const [viewDay, setViewDay] = useState<number | null>(null);
+  const [rebuildRound, setRebuildRound] = useState<{ day: number; round: DayRoundInfo } | null>(null);
   const sortStorageKeyInit = `mdlb:sortMode:${leaderboardId}`;
   const [sortMode, setSortModeState] = useState<SortMode>(() => {
     try { return (localStorage.getItem(sortStorageKeyInit) as SortMode) || 'net'; } catch { return 'net'; }
@@ -128,7 +138,7 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
   const fetchAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [eventRes, partRes, liveRes, metaRes, teamsRes] = await Promise.all([
+      const [eventRes, partRes, liveRes, metaRes, teamsRes, dayRoundsRes] = await Promise.all([
         supabase.from('leaderboard_events').select('*').eq('id', leaderboardId).single(),
         supabase
           .from('leaderboard_participants')
@@ -139,6 +149,8 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
         supabase.rpc('get_leaderboard_linked_rounds_meta', { p_leaderboard_id: leaderboardId }),
         // Scoped to this tournament: Teams Cup teams live under their own leaderboard id.
         supabase.from('cup_teams').select('id, name, color').eq('leaderboard_id', leaderboardId).order('created_at').order('name'),
+        // Day rounds and playing groups (group members only reach the tournament creator).
+        supabase.rpc('get_multi_day_day_rounds', { p_leaderboard_id: leaderboardId }),
       ]);
       if (eventRes.error) throw eventRes.error;
       if (partRes.error) throw partRes.error;
@@ -168,6 +180,8 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
           guest_initials: p.guest_initials,
           guest_color: p.guest_color,
           cup_team_id: p.cup_team_id ?? null,
+          tee_color: p.tee_color ?? null,
+          ghost_profile_id: p.ghost_profile_id ?? null,
           handicap_for_leaderboard: Number(p.handicap_for_leaderboard) || 0,
           display_name: prof ? formatPlayerName(prof.display_name) : formatPlayerName(p.guest_name || 'Invitado'),
           initials: prof ? prof.initials : (p.guest_initials || '??'),
@@ -176,6 +190,7 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
       });
       setParticipants(enriched);
       setTeams((teamsRes.data || []) as TeamDef[]);
+      setDayRounds(dayRoundsRes.error ? [] : parseDayRounds(dayRoundsRes.data));
       // Same rows the standings read: a confirmed score in any linked round locks team settings.
       setHasLinkedScores(((liveRes.data || []) as LeaderboardLiveScoreRow[])
         .some(r => r.hole_number != null && Number(r.strokes) > 0));
@@ -279,6 +294,34 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
     toast.success(trs("Competencia reactivada"));
     fetchAll();
   };
+
+  // Rounds of each configured day, by the same date ↔ day rule the standings use.
+  const roundsByDay = useMemo(() => {
+    const out: Record<number, DayRoundInfo[]> = {};
+    for (const r of dayRounds) {
+      const dn = getDayForRoundDate(rules, r.round_date);
+      if (dn == null) continue;
+      (out[dn] = out[dn] || []).push(r);
+    }
+    return out;
+  }, [dayRounds, rules]);
+  const teamColorById = useMemo(() => new Map(teams.map(t => [t.id, t.color])), [teams]);
+  const groupsOfDay = useCallback(
+    (dayNumber: number): string[][] => roundGroupsToParticipantGroups(
+      (roundsByDay[dayNumber] || []).flatMap(r => r.groups ?? []),
+      participants,
+    ),
+    [roundsByDay, participants],
+  );
+  /** Closest earlier day that already has groups: the default for the next day. */
+  const previousGroupsFor = useCallback((dayNumber: number): { day: number; groups: string[][] } | null => {
+    const earlier = rules.days.map(d => d.day_number).filter(n => n < dayNumber).sort((a, b) => b - a);
+    for (const n of earlier) {
+      const groups = groupsOfDay(n);
+      if (groups.length > 0) return { day: n, groups };
+    }
+    return null;
+  }, [rules.days, groupsOfDay]);
 
   const initialsMap = useMemo(
     () => disambiguateInitials(
@@ -752,6 +795,13 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
                     {d.date ? format(parseLocalDate(d.date), i18n.language === 'en' ? 'MMM d, yyyy' : "d 'de' MMM yyyy", { locale: i18n.language === 'en' ? enUS : es }) : ''}
                     {d.date === todayStr && <span className="ml-1 text-primary font-semibold">{trs("· Hoy")}</span>}
                   </div>
+                  <DayRoundStatus
+                    rounds={roundsByDay[d.day_number] || []}
+                    isCreator={isCreator}
+                    canCreate={event.status === 'active' && participants.length > 0}
+                    onCreate={() => setCreateDay(d.day_number)}
+                    onView={() => setViewDay(d.day_number)}
+                  />
                   {renderStandingsTable(sortDay(standingsByDay[d.day_number] || []))}
                 </TabsContent>
               ))}
@@ -847,6 +897,49 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
             onOpenPrizes={isPrizeEligible ? () => setShowPrizeSetup(true) : undefined}
             prizes={prizes}
           />
+
+          {(() => {
+            const dayNumber = rebuildRound?.day ?? createDay;
+            const day = dayNumber != null ? rules.days.find(d => d.day_number === dayNumber) : undefined;
+            if (!day || !profile) return null;
+            const previous = rebuildRound ? null : previousGroupsFor(day.day_number);
+            return (
+              <CreateMultiDayRoundDialog
+                open
+                onClose={() => { setCreateDay(null); setRebuildRound(null); }}
+                leaderboardId={event.id}
+                organizerProfileId={profile.id}
+                day={day}
+                days={rules.days}
+                participants={participants}
+                initialsMap={initialsMap}
+                teams={teams}
+                teamSize={teamConfig.enabled ? teamConfig.team_size : null}
+                previousGroups={previous?.groups ?? null}
+                previousDayNumber={previous?.day ?? null}
+                rebuild={rebuildRound ? {
+                  roundId: rebuildRound.round.round_id,
+                  courseId: rebuildRound.round.course_id,
+                  courseName: rebuildRound.round.course_name,
+                  currentGroups: roundGroupsToParticipantGroups(rebuildRound.round.groups ?? [], participants),
+                } : null}
+                onCreated={fetchAll}
+              />
+            );
+          })()}
+
+          {viewDay != null && (
+            <DayRoundGroupsDialog
+              open
+              onClose={() => setViewDay(null)}
+              dayNumber={viewDay}
+              rounds={roundsByDay[viewDay] || []}
+              participants={participants}
+              teamColorById={teamColorById}
+              canRebuild={event.status === 'active'}
+              onRebuild={(round) => { setRebuildRound({ day: viewDay, round }); setViewDay(null); }}
+            />
+          )}
 
           {event.competition_type === 'multi_day' && (
             <PrizeSetupDialog

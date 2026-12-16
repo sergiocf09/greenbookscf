@@ -25,6 +25,17 @@ describe('auto-restore of pending rounds', () => {
     expect(pickAutoRestoreRoundId([pending[0]], () => false, now)).toBeNull();
   });
 
+  it('does not reopen a tournament round built days ahead until the eve of its date', () => {
+    expect(isRecentEnoughToAutoRestore(new Date(2026, 10, 20), now)).toBe(false);
+    expect(isRecentEnoughToAutoRestore(new Date(2026, 10, 18), now)).toBe(false);
+    expect(isRecentEnoughToAutoRestore(new Date(2026, 10, 17), now)).toBe(true);
+    const pending = [
+      { roundId: 'next-week', date: new Date(2026, 10, 23) },
+      { roundId: 'today', date: new Date(2026, 10, 16) },
+    ];
+    expect(pickAutoRestoreRoundId(pending, () => false, now)).toBe('today');
+  });
+
   it('still respects rounds the player exited', () => {
     const pending = [{ roundId: 'today', date: new Date(2026, 10, 16) }];
     expect(pickAutoRestoreRoundId(pending, id => id === 'today', now)).toBeNull();

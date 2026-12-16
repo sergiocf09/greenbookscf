@@ -3266,6 +3266,22 @@ export type Database = {
           rounds_played: number
         }[]
       }
+      get_multi_day_day_rounds: {
+        Args: { p_leaderboard_id: string }
+        Returns: {
+          course_id: string
+          course_name: string
+          group_count: number
+          groups: Json
+          has_any_capture: boolean
+          has_scores: boolean
+          is_mine: boolean
+          player_count: number
+          round_date: string
+          round_id: string
+          round_status: string
+        }[]
+      }
       get_my_cross_bet_history: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -3610,6 +3626,10 @@ export type Database = {
       reopen_leaderboard: {
         Args: { p_leaderboard_id: string }
         Returns: boolean
+      }
+      reset_multi_day_round_groups: {
+        Args: { p_leaderboard_id: string; p_round_id: string }
+        Returns: undefined
       }
       reset_round_for_reclose: {
         Args: { p_round_id: string }

@@ -337,6 +337,13 @@
       "when": 1797463563182,
       "tag": "0047_multi_day_teams",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797464890880,
+      "tag": "0048_multi_day_day_rounds",
+      "breakpoints": true
     }
   ]
 }

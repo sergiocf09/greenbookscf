@@ -48,6 +48,12 @@ export interface CreateRoundFromCupInput {
    * cup_matches of that slot only, so multi-day cups keep one round per slot.
    */
   targetSlot?: { day: number; session: number } | null;
+  /**
+   * Multi-day tournaments only. Rebuilding an existing round goes through the score-safe
+   * reset (rejected once anything was captured) and never unlinks or replaces a round
+   * that cannot be rebuilt. Teams Cup leaves this unset and keeps its own behaviour.
+   */
+  protectScores?: boolean;
 }
 
 interface CupParticipantRow {
@@ -64,7 +70,7 @@ export async function createRoundFromCup(input: CreateRoundFromCupInput): Promis
   const {
     leaderboardId, organizerProfileId, courseId, teeColor,
     startingHole, roundHoles, date, groups, playerOverrides, existingRoundId,
-    targetSlot,
+    targetSlot, protectScores,
   } = input;
 
   // 1. Load all selected participants in one go.
@@ -86,7 +92,14 @@ export async function createRoundFromCup(input: CreateRoundFromCupInput): Promis
   let organizerRoundPlayerId: string | null = null;
   let reusing = !!existingRoundId;
 
-  if (reusing) {
+  if (reusing && protectScores) {
+    roundId = existingRoundId!;
+    const { error: resetErr } = await supabase.rpc('reset_multi_day_round_groups', {
+      p_leaderboard_id: leaderboardId,
+      p_round_id: roundId,
+    });
+    if (resetErr) throw resetErr;
+  } else if (reusing) {
     // Verify the round still exists and the caller is its organizer.
     const { data: roundRow, error: roundErr } = await supabase
       .from('rounds')
