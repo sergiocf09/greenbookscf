@@ -66,3 +66,8 @@
 - [x] Update stats/recent RPCs without changing score-based metrics or stored scores (0041); UUID course-filter signatures and authenticated execution verified.
 - [x] Add translated Scrambling KPI states, putts coverage and seven-card mobile layout; keep the last card full width on mobile.
 - [x] Compare Sergio/global before and after; rolled-back fixtures verify 66.7% with a zero-putt chip-in, played back nine and NULL-only profile. Temporary profile removed. Four new tests pass; full suite retains exactly the same 11 failures (237 pass, 5 skip). Signed-in 360px UI verifies real global/course data, no-putts and eight-opportunity states, recent NULL putts, English text and no horizontal scroll; no runtime errors. Desktop and free-account lock not exercised in browser.
+
+## Multi-day teams (phase 2 of 4)
+- [x] Migration 0047, fixed-size teams (2/3/4), set_leaderboard_teams RPC, team section in Jugadores and Equipos tab; team = sum of members via buildTeamStandings.
+- [x] Phase 2 close: a team is complete only with every configured day played (configuredDays), with test. Full suite: 301 pass, 0 fail, 11 skipped. Temp data removed.
+- [ ] Phase 3 (rounds/playing groups by team) and phase 4 (team prizes): wait for the owner's brief.

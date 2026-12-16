@@ -110,7 +110,7 @@ export interface TeamStandingRow {
   accumulated: AccumulatedStanding | null;
   /** Team total in the active metric (vs par for gross/net, points for stableford); null without scores. */
   total: number | null;
-  /** Every member (exactly team_size) has the expected holes on every day that has a round. */
+  /** Every member (exactly team_size) has the expected holes on every configured day. */
   complete: boolean;
   /**
    * Shared on ties (1, 1, 3), same convention as individual prizes. Official only when
@@ -128,6 +128,12 @@ export interface TeamStandingsInput {
   standingsByDay: Record<number, DayStanding[]>;
   rules: { aggregation: 'sum' | 'best_n'; best_n?: number };
   expectedHolesByDay: Record<number, number>;
+  /**
+   * Day numbers configured in rules.days. When given, a team must have every member with the
+   * expected holes on ALL of them (a configured day without a linked round = incomplete),
+   * same rule as multiDayCandidates. When absent, only days that already have a round count.
+   */
+  configuredDays?: number[];
   teamSize: number;
   sortMode: TeamSortMode;
 }
@@ -143,10 +149,11 @@ export function teamTotal(
 }
 
 export function buildTeamStandings(input: TeamStandingsInput): TeamStandingRow[] {
-  const { teams, participants, standingsByDay, rules, expectedHolesByDay, teamSize, sortMode } = input;
+  const { teams, participants, standingsByDay, rules, expectedHolesByDay, configuredDays, teamSize, sortMode } = input;
   const teamIds = new Set(teams.map(t => t.id));
   const dayNumbers = Object.keys(standingsByDay).map(Number);
   const roundDays = Object.keys(expectedHolesByDay).map(Number);
+  const requiredDays = configuredDays && configuredDays.length > 0 ? configuredDays : roundDays;
 
   const lookup: Record<number, Map<string, DayStanding>> = {};
   for (const d of dayNumbers) {
@@ -199,8 +206,10 @@ export function buildTeamStandings(input: TeamStandingsInput): TeamStandingRow[]
 
     const complete =
       members.length === teamSize &&
-      roundDays.length > 0 &&
-      roundDays.every(d => members.every(m => (m.days[d]?.holesPlayed ?? 0) >= expectedHolesByDay[d]));
+      requiredDays.length > 0 &&
+      requiredDays.every(d =>
+        expectedHolesByDay[d] != null &&
+        members.every(m => (m.days[d]?.holesPlayed ?? 0) >= expectedHolesByDay[d]));
 
     const holes = members.map(m => m.holesPlayed);
     return {

@@ -41,9 +41,9 @@ export const MultiDayTeamsTab: React.FC<Props> = ({
     () => buildTeamStandings({
       teams, participants, standingsByDay,
       rules: { aggregation, best_n: bestN },
-      expectedHolesByDay, teamSize, sortMode,
+      expectedHolesByDay, configuredDays: days.map(d => d.day_number), teamSize, sortMode,
     }),
-    [teams, participants, standingsByDay, aggregation, bestN, expectedHolesByDay, teamSize, sortMode],
+    [teams, participants, standingsByDay, days, aggregation, bestN, expectedHolesByDay, teamSize, sortMode],
   );
 
   const teamById = useMemo(() => new Map(teams.map(t => [t.id, t])), [teams]);

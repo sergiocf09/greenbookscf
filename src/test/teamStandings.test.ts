@@ -114,6 +114,18 @@ describe('buildTeamStandings', () => {
     expect(rows.map(r => [r.teamId, r.complete])).toEqual([['T1', true], ['T2', false]]);
   });
 
+  it('2-day tournament: a round only on day 1 keeps every team in play, both days make it complete', () => {
+    const d2 = day([['a', 1, 0, 36], ['b', 1, 0, 36], ['c', 1, 0, 36], ['d', 2, 1, 35], ['e', 2, 1, 35], ['f', 2, 1, 35]]);
+    const onlyDay1 = buildTeamStandings({
+      ...base, standingsByDay: { 1: d1 }, expectedHolesByDay: { 1: 18 }, configuredDays: [1, 2], sortMode: 'gross',
+    });
+    expect(onlyDay1.map(r => [r.teamId, r.complete, r.position])).toEqual([['T1', false, 1], ['T2', false, 2]]);
+    const bothDays = buildTeamStandings({
+      ...base, standingsByDay: { 1: d1, 2: d2 }, expectedHolesByDay: { 1: 18, 2: 18 }, configuredDays: [1, 2], sortMode: 'gross',
+    });
+    expect(bothDays.map(r => [r.teamId, r.complete, r.position])).toEqual([['T1', true, 1], ['T2', true, 2]]);
+  });
+
   it('ignores a player without team', () => {
     const parts = [...six, player('z', null)];
     const withZ = day([...d1.map(s => [s.participantId, s.grossVsPar, s.netVsPar, s.stablefordTotal] as [string, number, number, number]), ['z', -10, -10, 50]]);
