@@ -16,6 +16,7 @@ import { Loader2, Search, UserPlus, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import type { CupTeam } from '@/hooks/useTeamsCup';
 import { TeePicker, type TeeColor } from '@/components/leaderboards/TeePicker';
+import { buildGuestNameSet, cleanGuestName, normalizeGuestName, rosterErrorReason } from '@/lib/rosterNames';
 
 const GUEST_COLORS = [
   '#3B82F6', '#ef4444', '#22c55e', '#f97316', '#8b5cf6', '#ec4899', '#14b8a6', '#eab308',
@@ -37,6 +38,8 @@ interface Props {
     handicap: number;
     onAddSelf: () => Promise<void> | void;
   } | null;
+  /** Hide the team selector when the dialog is used outside Teams Cup (e.g. multi-day roster). */
+  hideTeamPicker?: boolean;
 }
 
 type TeamChoice = string | null; // cup_team_id or null = sin asignar
@@ -53,7 +56,7 @@ const parseIndex = (raw: string): number => {
 };
 
 export const AddCupParticipantsDialog: React.FC<Props> = ({
-  open, onClose, leaderboardId, teams, existingProfileIds, existingGuestNames, onAdded, selfOption,
+  open, onClose, leaderboardId, teams, existingProfileIds, existingGuestNames, onAdded, selfOption, hideTeamPicker = false,
 }) => {
   const teamA = teams[0] ?? null;
   const teamB = teams[1] ?? null;
@@ -162,9 +165,12 @@ export const AddCupParticipantsDialog: React.FC<Props> = ({
   };
 
   const addPendingGuest = () => {
-    const name = guestName.trim();
+    const name = cleanGuestName(guestName);
     if (!name) { toast.error(trs("Escribe el nombre")); return; }
-    if (existingGuestNames.has(name) || pendingGuests.some(g => g.name === name)) {
+    // Guest identity lock: unique per tournament ignoring case, accents and extra spaces.
+    const nameKey = normalizeGuestName(name);
+    if (buildGuestNameSet(existingGuestNames).has(nameKey)
+      || pendingGuests.some(g => normalizeGuestName(g.name) === nameKey)) {
       toast.error(trs("Ese invitado ya está en la lista"));
       return;
     }
@@ -271,14 +277,18 @@ export const AddCupParticipantsDialog: React.FC<Props> = ({
       onAdded();
       onClose();
     } catch (err: any) {
-      toast.error(trs("Error al agregar: ") + err.message);
+      if (rosterErrorReason(err) === 'duplicate') {
+        toast.error(trs("Ya existe un invitado con ese nombre en este torneo"));
+      } else {
+        toast.error(trs("Error al agregar: ") + err.message);
+      }
     } finally {
       setSubmitting(false);
     }
   };
 
   // Team picker chip group used in each row
-  const TeamPicker: React.FC<{ value: TeamChoice; onChange: (v: TeamChoice) => void }> = ({ value, onChange }) => (
+  const TeamPicker: React.FC<{ value: TeamChoice; onChange: (v: TeamChoice) => void }> = ({ value, onChange }) => hideTeamPicker ? null : (
     <div className="flex gap-1 shrink-0">
       {teamA && (
         <button
@@ -505,10 +515,12 @@ export const AddCupParticipantsDialog: React.FC<Props> = ({
                   ))}
                 </div>
               </div>
-              <div>
-                <Label className="text-[10px] block mb-1">{trs("Equipo (opcional)")}</Label>
-                <TeamPicker value={guestTeam} onChange={setGuestTeam} />
-              </div>
+              {!hideTeamPicker && (
+                <div>
+                  <Label className="text-[10px] block mb-1">{trs("Equipo (opcional)")}</Label>
+                  <TeamPicker value={guestTeam} onChange={setGuestTeam} />
+                </div>
+              )}
               <Button
                 size="sm"
                 variant="outline"
@@ -530,7 +542,7 @@ export const AddCupParticipantsDialog: React.FC<Props> = ({
                       <PlayerAvatar initials={g.initials} background={g.color} size="sm" />
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-medium truncate">{formatPlayerName(g.name)}</p>
-                        <p className="text-[10px] text-muted-foreground">HCP {g.hcp} · {teamName}</p>
+                        <p className="text-[10px] text-muted-foreground">HCP {g.hcp}{hideTeamPicker ? '' : ` · ${teamName}`}</p>
                       </div>
                       <Button size="sm" variant="ghost" className="h-6 w-6 p-0 shrink-0" onClick={() => removePendingGuest(idx)}>
                         ✕

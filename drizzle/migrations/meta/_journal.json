@@ -323,6 +323,13 @@
       "when": 1796438962042,
       "tag": "0045_historical_settlement_repair_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1797462846990,
+      "tag": "0046_leaderboard_roster_guest_identity",
+      "breakpoints": true
     }
   ]
 }

@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { buildGuestNameSet, normalizeGuestName } from '@/lib/rosterNames';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { Loader2, Trophy, ChevronRight, ArrowLeft, Calendar } from 'lucide-react';
@@ -232,7 +233,8 @@ export const LinkRoundToLeagueDialog: React.FC<LinkRoundToLeagueDialogProps> = (
 
       const current = currentParts ?? [];
       const existingProfileIds = new Set(current.map((p: any) => p.profile_id).filter(Boolean));
-      const existingGuestNames = new Set(
+      // Normalized: the database keeps guest names unique per tournament ignoring case/accents/spaces.
+      const existingGuestNames = buildGuestNameSet(
         current.filter((p: any) => !p.profile_id && p.guest_name).map((p: any) => p.guest_name),
       );
 
@@ -256,7 +258,7 @@ export const LinkRoundToLeagueDialog: React.FC<LinkRoundToLeagueDialogProps> = (
             source_round_id: selectedRound.id,
           });
         } else {
-          if (existingGuestNames.has(player.name)) continue;
+          if (existingGuestNames.has(normalizeGuestName(player.name))) continue;
           guestRows.push({
             leaderboard_id: leaderboardId,
             profile_id: null,

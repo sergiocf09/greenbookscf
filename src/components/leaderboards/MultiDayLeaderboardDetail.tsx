@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { EditMultiDayConfigDialog } from './EditMultiDayConfigDialog';
+import { MultiDayRosterTab } from './MultiDayRosterTab';
 import { PrizeSetupDialog } from './prizes/PrizeSetupDialog';
 import { PrizesPanel, isPrizesPanelVisible } from './prizes/PrizesPanel';
 import { PrizesChip } from './prizes/PrizesConfigEntry';
@@ -712,6 +713,10 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
                     </TabsTrigger>
                   );
                 })}
+                <TabsTrigger value="players" className="text-xs h-7 min-w-[84px] shrink-0 gap-1">
+                  <Users className="h-3.5 w-3.5" />
+                  {trs("Jugadores")}
+                </TabsTrigger>
                 {showPrizesTab && (
                   <TabsTrigger value="prizes"
                     className="text-xs h-7 min-w-[72px] shrink-0 gap-1 font-semibold">
@@ -734,6 +739,16 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
 
               <TabsContent value="all" className="mt-2">
                 {renderAccumulated()}
+              </TabsContent>
+
+              <TabsContent value="players" className="mt-2">
+                <MultiDayRosterTab
+                  leaderboardId={event.id}
+                  participants={participants}
+                  initialsMap={initialsMap}
+                  canEdit={isCreator && event.status === 'active'}
+                  onChanged={fetchAll}
+                />
               </TabsContent>
 
               {showPrizesTab && (

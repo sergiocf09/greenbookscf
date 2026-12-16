@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { Player, PlayerGroup } from '@/types/golf';
+import { buildGuestNameSet, normalizeGuestName } from '@/lib/rosterNames';
 import { supabase } from '@/integrations/supabase/client';
 import { useLeaderboards, useLeaderboardDetail } from '@/hooks/useLeaderboards';
 import { getAllPlayersFromAllGroups } from '@/components/GroupSelector';
@@ -220,8 +221,9 @@ export const LinkRoundToLeaderboardDialog: React.FC<LinkRoundToLeaderboardDialog
 
       const current = currentParts ?? [];
       const existingProfileIds = new Set(current.map((p: any) => p.profile_id).filter(Boolean));
-      const existingGuestNames = new Set(
-        current.filter((p: any) => !p.profile_id && p.guest_name).map((p: any) => p.guest_name)
+      // Normalized: the database keeps guest names unique per tournament ignoring case/accents/spaces.
+      const existingGuestNames = buildGuestNameSet(
+        current.filter((p: any) => !p.profile_id && p.guest_name).map((p: any) => p.guest_name),
       );
 
       // Build batch of new participants — split profile-based vs guest-based
@@ -244,7 +246,7 @@ export const LinkRoundToLeaderboardDialog: React.FC<LinkRoundToLeaderboardDialog
             source_round_id: roundId,
           });
         } else {
-          if (existingGuestNames.has(player.name)) continue;
+          if (existingGuestNames.has(normalizeGuestName(player.name))) continue;
           guestRows.push({
             leaderboard_id: selectedLeaderboardId,
             profile_id: null,

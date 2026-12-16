@@ -1128,6 +1128,7 @@ export type Database = {
       leaderboard_participants: {
         Row: {
           cup_team_id: string | null
+          ghost_profile_id: string | null
           guest_color: string | null
           guest_initials: string | null
           guest_name: string | null
@@ -1144,6 +1145,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           cup_team_id?: string | null
+          ghost_profile_id?: string | null
           guest_color?: string | null
           guest_initials?: string | null
           guest_name?: string | null
@@ -1159,6 +1161,7 @@ export type Database = {
         }
         Update: {
           cup_team_id?: string | null
+          ghost_profile_id?: string | null
           guest_color?: string | null
           guest_initials?: string | null
           guest_name?: string | null
@@ -1178,6 +1181,13 @@ export type Database = {
             columns: ["cup_team_id"]
             isOneToOne: false
             referencedRelation: "cup_teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leaderboard_participants_ghost_profile_id_fkey"
+            columns: ["ghost_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
           {
@@ -3543,6 +3553,7 @@ export type Database = {
         }
         Returns: number
       }
+      normalize_guest_name: { Args: { p_name: string }; Returns: string }
       normalize_tee_color: { Args: { c: string }; Returns: string }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }

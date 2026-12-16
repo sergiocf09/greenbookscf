@@ -57,6 +57,7 @@ interface CupParticipantRow {
   guest_initials: string | null;
   guest_color: string | null;
   handicap_for_leaderboard: number | null;
+  ghost_profile_id: string | null;
 }
 
 export async function createRoundFromCup(input: CreateRoundFromCupInput): Promise<string> {
@@ -74,7 +75,7 @@ export async function createRoundFromCup(input: CreateRoundFromCupInput): Promis
 
   const { data: partsData, error: partsErr } = await supabase
     .from('leaderboard_participants')
-    .select('id, profile_id, guest_name, guest_initials, guest_color, handicap_for_leaderboard')
+    .select('id, profile_id, guest_name, guest_initials, guest_color, handicap_for_leaderboard, ghost_profile_id')
     .in('id', allParticipantIds);
   if (partsErr) throw partsErr;
   const parts = (partsData ?? []) as CupParticipantRow[];
@@ -206,24 +207,82 @@ export async function createRoundFromCup(input: CreateRoundFromCupInput): Promis
     //    Guests need a ghost profile first.
     const guestParts = parts.filter(p => !p.profile_id && (reusing || p.id !== organizerCupPart?.id));
     const ghostProfileByPartId = new Map<string, string>();
+    // Guests whose ghost was resolved in this call and still needs to be remembered.
+    const ghostsToRemember = new Map<string, string>();
     if (guestParts.length > 0) {
-      const ghostRows = guestParts.map(p => ({
-        is_ghost: true,
-        user_id: null,
-        display_name: p.guest_name || 'Invitado',
-        initials: (p.guest_initials || '??').slice(0, 3).toUpperCase(),
-        avatar_color: p.guest_color || '#3B82F6',
-        current_handicap: p.handicap_for_leaderboard ?? 20,
-      }));
-      const { data: ghosts, error: ghostErr } = await supabase
-        .from('profiles')
-        .insert(ghostRows as any)
-        .select('id, display_name, initials');
-      if (ghostErr) throw ghostErr;
-      // Map by order — Supabase preserves insertion order on .insert.
-      (ghosts ?? []).forEach((g: any, idx: number) => {
-        ghostProfileByPartId.set(guestParts[idx].id, g.id);
-      });
+      // One ghost profile per guest and tournament: reuse before creating.
+      const verifyGhosts = async (ids: string[]): Promise<Set<string>> => {
+        if (ids.length === 0) return new Set();
+        const { data } = await supabase
+          .from('profiles')
+          .select('id')
+          .in('id', ids)
+          .eq('is_ghost', true)
+          .is('user_id', null);
+        return new Set((data ?? []).map((g: any) => g.id as string));
+      };
+
+      // a) Ghost remembered on the participant.
+      const storedIds = guestParts.map(p => p.ghost_profile_id).filter(Boolean) as string[];
+      const validStored = await verifyGhosts(storedIds);
+      for (const p of guestParts) {
+        if (p.ghost_profile_id && validStored.has(p.ghost_profile_id)) {
+          ghostProfileByPartId.set(p.id, p.ghost_profile_id);
+        }
+      }
+
+      // b) Ghost already used by the same guest name in an earlier round of this tournament.
+      const unresolved = guestParts.filter(p => !ghostProfileByPartId.has(p.id) && p.guest_name);
+      if (unresolved.length > 0) {
+        const { data: links } = await supabase
+          .from('leaderboard_rounds')
+          .select('round_id')
+          .eq('leaderboard_id', leaderboardId);
+        const priorRoundIds = (links ?? []).map((l: any) => l.round_id as string).filter(id => id !== roundId);
+        if (priorRoundIds.length > 0) {
+          const { data: priorPlayers } = await supabase
+            .from('round_players')
+            .select('profile_id, guest_name')
+            .in('round_id', priorRoundIds)
+            .in('guest_name', unresolved.map(p => p.guest_name as string))
+            .not('profile_id', 'is', null);
+          const candidates = (priorPlayers ?? []) as Array<{ profile_id: string; guest_name: string }>;
+          const validPrior = await verifyGhosts(Array.from(new Set(candidates.map(c => c.profile_id))));
+          const taken = new Set(ghostProfileByPartId.values());
+          for (const p of unresolved) {
+            const hit = candidates.find(c =>
+              c.guest_name === p.guest_name && validPrior.has(c.profile_id) && !taken.has(c.profile_id));
+            if (hit) {
+              ghostProfileByPartId.set(p.id, hit.profile_id);
+              ghostsToRemember.set(p.id, hit.profile_id);
+              taken.add(hit.profile_id);
+            }
+          }
+        }
+      }
+
+      // c) Create a ghost only for guests that still have none.
+      const needGhost = guestParts.filter(p => !ghostProfileByPartId.has(p.id));
+      if (needGhost.length > 0) {
+        const ghostRows = needGhost.map(p => ({
+          is_ghost: true,
+          user_id: null,
+          display_name: p.guest_name || 'Invitado',
+          initials: (p.guest_initials || '??').slice(0, 3).toUpperCase(),
+          avatar_color: p.guest_color || '#3B82F6',
+          current_handicap: p.handicap_for_leaderboard ?? 20,
+        }));
+        const { data: ghosts, error: ghostErr } = await supabase
+          .from('profiles')
+          .insert(ghostRows as any)
+          .select('id, display_name, initials');
+        if (ghostErr) throw ghostErr;
+        // Map by order — Supabase preserves insertion order on .insert.
+        (ghosts ?? []).forEach((g: any, idx: number) => {
+          ghostProfileByPartId.set(needGhost[idx].id, g.id);
+          ghostsToRemember.set(needGhost[idx].id, g.id);
+        });
+      }
     }
 
     const playerRows: any[] = [];
@@ -269,6 +328,17 @@ export async function createRoundFromCup(input: CreateRoundFromCupInput): Promis
           round_id: roundId,
           added_by: organizerProfileId,
         });
+    }
+
+    // 6b. Remember each guest's ghost so later rounds of this tournament reuse it.
+    //     Best effort: the earlier-round lookup above still finds it if this write is denied.
+    for (const [partId, ghostId] of ghostsToRemember) {
+      try {
+        await supabase
+          .from('leaderboard_participants')
+          .update({ ghost_profile_id: ghostId } as any)
+          .eq('id', partId);
+      } catch { /* noop */ }
     }
 
     // 7. Assign cup_matches to the new round so live results compute.
