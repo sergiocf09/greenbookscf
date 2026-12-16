@@ -1,3 +1,5 @@
+import { TeamConfigFields } from '@/components/leaderboards/TeamConfigFields';
+import type { TeamConfig } from '@/lib/teamStandings';
 import { StablefordPointsEditor } from '@/components/leaderboards/StablefordPointsEditor';
 import { LEADERBOARD_DEFAULT_STABLEFORD_POINTS, type LeaderboardStablefordPoints } from '@/lib/leaderboardAggregation';
 import { trs } from '@/i18n/tr';
@@ -57,6 +59,7 @@ export const LeaderboardsInlineView: React.FC<LeaderboardsInlineViewProps> = ({
   ]);
   const [mdAggregation, setMdAggregation] = useState<'sum' | 'best_n'>('sum');
   const [mdBestN, setMdBestN] = useState<number>(2);
+  const [mdTeamConfig, setMdTeamConfig] = useState<TeamConfig>({ enabled: false, team_size: 2 });
 
   const addDay = () => setMdDays(prev => [...prev, { date: prev[prev.length - 1]?.date || todayStr, label: '' }]);
   const removeDay = (idx: number) => setMdDays(prev => prev.filter((_, i) => i !== idx));
@@ -71,6 +74,7 @@ export const LeaderboardsInlineView: React.FC<LeaderboardsInlineViewProps> = ({
     setMdDays([{ date: todayStr, label: '' }, { date: todayStr, label: '' }]);
     setMdAggregation('sum');
     setMdBestN(2);
+    setMdTeamConfig({ enabled: false, team_size: 2 });
   };
 
 
@@ -104,6 +108,7 @@ export const LeaderboardsInlineView: React.FC<LeaderboardsInlineViewProps> = ({
         aggregation: mdAggregation,
         best_n: mdAggregation === 'best_n' ? Math.min(mdBestN, sortedDays.length) : undefined,
         ...(formModes.includes('stableford') ? { stableford_points: formStbPoints } : {}),
+        ...(mdTeamConfig.enabled ? { team_config: mdTeamConfig } : {}),
       } as MultiDayRulesJson;
       result = await createEvent({
         name: formName.trim(),
@@ -417,6 +422,8 @@ export const LeaderboardsInlineView: React.FC<LeaderboardsInlineViewProps> = ({
                     <div className="mt-2"><StablefordPointsEditor value={formStbPoints} onChange={setFormStbPoints} /></div>
                   )}
                 </div>
+
+                <TeamConfigFields value={mdTeamConfig} onChange={setMdTeamConfig} />
 
                 <Button variant="outline" onClick={() => setCreateType(null)} className="w-full">
                   {trs("← Atrás")}

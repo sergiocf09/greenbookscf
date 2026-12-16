@@ -15,6 +15,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { EditMultiDayConfigDialog } from './EditMultiDayConfigDialog';
 import { MultiDayRosterTab } from './MultiDayRosterTab';
+import { MultiDayTeamsTab } from './MultiDayTeamsTab';
+import { resolveTeamConfig, type TeamDef } from '@/lib/teamStandings';
 import { PrizeSetupDialog } from './prizes/PrizeSetupDialog';
 import { PrizesPanel, isPrizesPanelVisible } from './prizes/PrizesPanel';
 import { PrizesChip } from './prizes/PrizesConfigEntry';
@@ -51,6 +53,7 @@ interface Participant {
   guest_name: string | null;
   guest_initials: string | null;
   guest_color: string | null;
+  cup_team_id: string | null;
   handicap_for_leaderboard: number;
   display_name: string;
   initials: string;
@@ -72,6 +75,8 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
   const [event, setEvent] = useState<any>(null);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [standingsByDay, setStandingsByDay] = useState<Record<number, DayStanding[]>>({});
+  const [teams, setTeams] = useState<TeamDef[]>([]);
+  const [hasLinkedScores, setHasLinkedScores] = useState(false);
   const sortStorageKeyInit = `mdlb:sortMode:${leaderboardId}`;
   const [sortMode, setSortModeState] = useState<SortMode>(() => {
     try { return (localStorage.getItem(sortStorageKeyInit) as SortMode) || 'net'; } catch { return 'net'; }
@@ -108,6 +113,7 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
   const [unlinkingId, setUnlinkingId] = useState<string | null>(null);
 
   const todayStr = format(new Date(), 'yyyy-MM-dd');
+  const teamConfig = useMemo(() => resolveTeamConfig(event?.rules_json), [event]);
   const isCreator = event?.created_by === profile?.id;
 
   const rules = useMemo<MultiDayRulesJson>(() => {
@@ -122,7 +128,7 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
   const fetchAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [eventRes, partRes, liveRes, metaRes] = await Promise.all([
+      const [eventRes, partRes, liveRes, metaRes, teamsRes] = await Promise.all([
         supabase.from('leaderboard_events').select('*').eq('id', leaderboardId).single(),
         supabase
           .from('leaderboard_participants')
@@ -131,6 +137,8 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
           .eq('is_active', true),
         supabase.rpc('get_leaderboard_live_scores', { p_leaderboard_id: leaderboardId }),
         supabase.rpc('get_leaderboard_linked_rounds_meta', { p_leaderboard_id: leaderboardId }),
+        // Scoped to this tournament: Teams Cup teams live under their own leaderboard id.
+        supabase.from('cup_teams').select('id, name, color').eq('leaderboard_id', leaderboardId).order('created_at').order('name'),
       ]);
       if (eventRes.error) throw eventRes.error;
       if (partRes.error) throw partRes.error;
@@ -159,6 +167,7 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
           guest_name: p.guest_name,
           guest_initials: p.guest_initials,
           guest_color: p.guest_color,
+          cup_team_id: p.cup_team_id ?? null,
           handicap_for_leaderboard: Number(p.handicap_for_leaderboard) || 0,
           display_name: prof ? formatPlayerName(prof.display_name) : formatPlayerName(p.guest_name || 'Invitado'),
           initials: prof ? prof.initials : (p.guest_initials || '??'),
@@ -166,6 +175,10 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
         };
       });
       setParticipants(enriched);
+      setTeams((teamsRes.data || []) as TeamDef[]);
+      // Same rows the standings read: a confirmed score in any linked round locks team settings.
+      setHasLinkedScores(((liveRes.data || []) as LeaderboardLiveScoreRow[])
+        .some(r => r.hole_number != null && Number(r.strokes) > 0));
 
       const roundMetas: LinkedRoundMeta[] = (metaRes.data || []).map((r) => ({
         round_id: r.round_id,
@@ -692,7 +705,7 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
           )}
 
           <div className="px-3">
-            <Tabs value={selectedTab} onValueChange={setSelectedTab}>
+            <Tabs value={selectedTab === 'teams' && !teamConfig.enabled ? 'all' : selectedTab} onValueChange={setSelectedTab}>
               <TabsList className="w-full h-auto p-1 flex justify-start overflow-x-auto whitespace-nowrap">
                 <TabsTrigger
                   value="all"
@@ -713,6 +726,12 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
                     </TabsTrigger>
                   );
                 })}
+                {teamConfig.enabled && (
+                  <TabsTrigger value="teams" className="text-xs h-7 min-w-[78px] shrink-0 gap-1">
+                    <Trophy className="h-3.5 w-3.5" />
+                    {trs("Equipos")}
+                  </TabsTrigger>
+                )}
                 <TabsTrigger value="players" className="text-xs h-7 min-w-[84px] shrink-0 gap-1">
                   <Users className="h-3.5 w-3.5" />
                   {trs("Jugadores")}
@@ -748,8 +767,29 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
                   initialsMap={initialsMap}
                   canEdit={isCreator && event.status === 'active'}
                   onChanged={fetchAll}
+                  teamSize={teamConfig.enabled ? teamConfig.team_size : null}
+                  teams={teams}
+                  hasLinkedScores={hasLinkedScores}
                 />
               </TabsContent>
+
+              {teamConfig.enabled && (
+                <TabsContent value="teams" className="mt-2">
+                  <MultiDayTeamsTab
+                    teams={teams}
+                    participants={participants}
+                    standingsByDay={standingsByDay}
+                    days={rules.days}
+                    aggregation={rules.aggregation}
+                    bestN={rules.best_n}
+                    expectedHolesByDay={expectedHolesInfo.expectedHolesByDay}
+                    teamSize={teamConfig.team_size}
+                    sortMode={sortMode}
+                    formatVsPar={formatVsPar}
+                    vsParColor={vsParColor}
+                  />
+                </TabsContent>
+              )}
 
               {showPrizesTab && (
                 <TabsContent value="prizes" className="mt-2">

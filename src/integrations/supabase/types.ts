@@ -2839,6 +2839,10 @@ export type Database = {
         }
         Returns: number
       }
+      _leaderboard_has_linked_scores: {
+        Args: { p_leaderboard_id: string }
+        Returns: boolean
+      }
       _league_effective_handicap: {
         Args: { p_fixed: number; p_round: number; p_rules: Json }
         Returns: number
@@ -3519,6 +3523,10 @@ export type Database = {
             }
             Returns: Json
           }
+      leaderboard_has_linked_scores: {
+        Args: { p_leaderboard_id: string }
+        Returns: boolean
+      }
       link_league_candidate_round: {
         Args: { p_leaderboard_id: string; p_round_id: string }
         Returns: undefined
@@ -3630,6 +3638,15 @@ export type Database = {
           p_target_profile_id: string
         }
         Returns: string
+      }
+      set_leaderboard_teams: {
+        Args: {
+          p_assignments: Json
+          p_force?: boolean
+          p_leaderboard_id: string
+          p_teams: Json
+        }
+        Returns: Json
       }
       set_league_min_players: {
         Args: { p_leaderboard_id: string; p_min_players: number }

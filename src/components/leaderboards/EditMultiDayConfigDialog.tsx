@@ -12,6 +12,8 @@ import { Loader2, Plus, X, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import type { MultiDayRulesJson } from '@/types/leaderboard';
+import { TeamConfigFields } from '@/components/leaderboards/TeamConfigFields';
+import { resolveTeamConfig, type TeamConfig } from '@/lib/teamStandings';
 
 interface Props {
   /** Opens the prize setup; section hidden when absent. */
@@ -48,6 +50,9 @@ export const EditMultiDayConfigDialog: React.FC<Props> = ({ open, onOpenChange, 
   const [linkedDates, setLinkedDates] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
   const [stbPoints, setStbPoints] = useState<LeaderboardStablefordPoints>(resolveLeaderboardStablefordPoints(event.rules_json));
+  const [teamConfig, setTeamConfig] = useState<TeamConfig>(resolveTeamConfig(event.rules_json));
+  const [teamLocked, setTeamLocked] = useState(false);
+  const [hasTeams, setHasTeams] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -59,6 +64,19 @@ export const EditMultiDayConfigDialog: React.FC<Props> = ({ open, onOpenChange, 
     setAggregation(r.aggregation || 'sum');
     setBestN(r.best_n || 2);
     setStbPoints(resolveLeaderboardStablefordPoints(event.rules_json));
+    setTeamConfig(resolveTeamConfig(event.rules_json));
+    setTeamLocked(false);
+    setHasTeams(false);
+
+    // Team settings lock once linked rounds hold scores; assume locked if it cannot be checked.
+    (async () => {
+      const [lockRes, teamsRes] = await Promise.all([
+        supabase.rpc('leaderboard_has_linked_scores', { p_leaderboard_id: event.id }),
+        supabase.from('cup_teams').select('id', { count: 'exact', head: true }).eq('leaderboard_id', event.id),
+      ]);
+      setTeamLocked(lockRes.error ? true : !!lockRes.data);
+      setHasTeams((teamsRes.count ?? 0) > 0);
+    })();
 
     // Fetch linked rounds' dates so we warn about deleting their day
     (async () => {
@@ -114,6 +132,10 @@ export const EditMultiDayConfigDialog: React.FC<Props> = ({ open, onOpenChange, 
         aggregation,
         best_n: aggregation === 'best_n' ? Math.min(bestN, sortedDays.length) : undefined,
         stableford_points: stbPoints,
+        // Additive key: written only when teams are on or were configured before.
+        ...(teamConfig.enabled || (event.rules_json || {}).team_config != null
+          ? { team_config: teamLocked ? (event.rules_json || {}).team_config : teamConfig }
+          : {}),
       };
       const { error } = await supabase
         .from('leaderboard_events')
@@ -131,7 +153,11 @@ export const EditMultiDayConfigDialog: React.FC<Props> = ({ open, onOpenChange, 
       onSaved?.();
       onOpenChange(false);
     } catch (err: any) {
-      toast.error(trs("Error: ") + err.message);
+      if (String(err?.message || '').includes('TEAM_CONFIG_LOCKED_HAS_SCORES')) {
+        toast.error(trs("Ya hay scores capturados en rondas vinculadas: esta configuración ya no se puede cambiar."));
+      } else {
+        toast.error(trs("Error: ") + err.message);
+      }
     } finally {
       setSaving(false);
     }
@@ -242,6 +268,7 @@ export const EditMultiDayConfigDialog: React.FC<Props> = ({ open, onOpenChange, 
             )}
           </div>
         </div>
+        <TeamConfigFields value={teamConfig} onChange={setTeamConfig} locked={teamLocked} hasTeams={hasTeams} />
         {onOpenPrizes && (
           <PrizesConfigSection prizes={prizes} onOpen={() => { onOpenChange(false); onOpenPrizes(); }} />
         )}

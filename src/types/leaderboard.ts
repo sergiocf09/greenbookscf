@@ -10,6 +10,8 @@ export interface MultiDayRulesJson {
   best_n?: number;
   /** Optional custom Stableford table (net vs par). */
   stableford_points?: import('@/lib/leaderboardAggregation').LeaderboardStablefordPoints;
+  /** Optional team competition (fixed team size). Absent = no teams. */
+  team_config?: import('@/lib/teamStandings').TeamConfig;
 }
 
 /* ── Teams Cup (Ryder-style) multi-day / multi-session config ── */

@@ -11,6 +11,8 @@ import { ClipboardList, Loader2, Pencil, UserMinus, UserPlus } from 'lucide-reac
 import { toast } from 'sonner';
 import { AddCupParticipantsDialog } from './AddCupParticipantsDialog';
 import { PasteRosterDialog } from './PasteRosterDialog';
+import { MultiDayTeamsSection } from './MultiDayTeamsSection';
+import type { TeamDef } from '@/lib/teamStandings';
 import {
   MAX_GUEST_HCP, MIN_GUEST_HCP, cleanGuestName, normalizeGuestName, rosterErrorReason,
 } from '@/lib/rosterNames';
@@ -19,6 +21,7 @@ export interface RosterParticipant {
   id: string;
   profile_id: string | null;
   guest_name: string | null;
+  cup_team_id?: string | null;
   handicap_for_leaderboard: number;
   display_name: string;
   initials: string;
@@ -33,10 +36,14 @@ interface Props {
   /** Only the tournament creator can edit; everyone else gets a read-only list. */
   canEdit: boolean;
   onChanged: () => void;
+  /** Team competition (optional): present only when the tournament has teams enabled. */
+  teamSize?: number | null;
+  teams?: TeamDef[];
+  hasLinkedScores?: boolean;
 }
 
 export const MultiDayRosterTab: React.FC<Props> = ({
-  leaderboardId, participants, initialsMap, canEdit, onChanged,
+  leaderboardId, participants, initialsMap, canEdit, onChanged, teamSize = null, teams = [], hasLinkedScores = false,
 }) => {
   const { profile } = useAuth();
   const [showAdd, setShowAdd] = useState(false);
@@ -141,7 +148,7 @@ export const MultiDayRosterTab: React.FC<Props> = ({
     try {
       const { error } = await supabase
         .from('leaderboard_participants')
-        .update({ is_active: false })
+        .update({ is_active: false, cup_team_id: null })
         .eq('id', removing.id);
       if (error) throw error;
       toast.success(trs("Jugador quitado del torneo"));
@@ -174,6 +181,23 @@ export const MultiDayRosterTab: React.FC<Props> = ({
           </Button>
         </div>
       )}
+
+      {teamSize ? (
+        <MultiDayTeamsSection
+          leaderboardId={leaderboardId}
+          teamSize={teamSize}
+          teams={teams}
+          participants={sorted.map(p => ({
+            id: p.id,
+            cup_team_id: p.cup_team_id ?? null,
+            handicap_for_leaderboard: p.handicap_for_leaderboard,
+            display_name: p.display_name,
+          }))}
+          canEdit={canEdit}
+          hasLinkedScores={hasLinkedScores}
+          onChanged={onChanged}
+        />
+      ) : null}
 
       {sorted.length === 0 ? (
         <p className="text-center text-sm text-muted-foreground py-8">
