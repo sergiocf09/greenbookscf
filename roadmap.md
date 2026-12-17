@@ -70,4 +70,8 @@
 ## Multi-day teams (phase 2 of 4)
 - [x] Migration 0047, fixed-size teams (2/3/4), set_leaderboard_teams RPC, team section in Jugadores and Equipos tab; team = sum of members via buildTeamStandings.
 - [x] Phase 2 close: a team is complete only with every configured day played (configuredDays), with test. Full suite: 301 pass, 0 fail, 11 skipped. Temp data removed.
-- [ ] Phase 3 (rounds/playing groups by team) and phase 4 (team prizes): wait for the owner's brief.
+
+## Multi-day day rounds (phase 3 of 4)
+- [x] Migration 0048, per-day round status, create/rebuild dialog (by team / mixed / copy previous day / manual), 12 groups x 6 players, score-safe rebuild. Full suite: 320 pass, 0 fail, 11 skipped. Temp data removed.
+- [ ] Owner decision pending: keep the auto-restore limit for future-dated rounds as is, or narrow it to multi-day tournament rounds.
+- [ ] Phase 4 (team prizes): wait for the owner's brief.
