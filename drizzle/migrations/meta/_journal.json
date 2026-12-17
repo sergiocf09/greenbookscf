@@ -344,6 +344,20 @@
       "when": 1797464890880,
       "tag": "0048_multi_day_day_rounds",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1797465905161,
+      "tag": "0049_leaderboard_team_prizes",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797465926028,
+      "tag": "0050_leaderboard_team_prizes_single_select_policy",
+      "breakpoints": true
     }
   ]
 }

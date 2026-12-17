@@ -19,11 +19,13 @@ import { MultiDayTeamsTab } from './MultiDayTeamsTab';
 import { DayRoundStatus, DayRoundGroupsDialog, parseDayRounds, type DayRoundInfo } from './MultiDayDayRounds';
 import { CreateMultiDayRoundDialog } from './CreateMultiDayRoundDialog';
 import { roundGroupsToParticipantGroups } from '@/lib/playGroups';
-import { resolveTeamConfig, type TeamDef } from '@/lib/teamStandings';
+import { buildTeamStandings, resolveTeamConfig, type TeamDef } from '@/lib/teamStandings';
 import { PrizeSetupDialog } from './prizes/PrizeSetupDialog';
 import { PrizesPanel, isPrizesPanelVisible } from './prizes/PrizesPanel';
-import { PrizesChip } from './prizes/PrizesConfigEntry';
-import { multiDayCandidates } from '@/lib/prizeCandidates';
+import { PrizesChip, TeamPrizesChip } from './prizes/PrizesConfigEntry';
+import { multiDayCandidates, teamCandidates } from '@/lib/prizeCandidates';
+import { teamInitials, teamResultStats } from '@/lib/teamPrizes';
+import { useLeaderboardTeamPrizes } from '@/hooks/useLeaderboardTeamPrizes';
 import { multiDayResultStats } from '@/lib/prizeResultStats';
 import { useLeaderboardExpectedHoles } from '@/hooks/useLeaderboardExpectedHoles';
 import { useLeaderboardPrizes } from '@/hooks/useLeaderboardPrizes';
@@ -112,6 +114,8 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
   };
   const [showEditConfig, setShowEditConfig] = useState(false);
   const [showPrizeSetup, setShowPrizeSetup] = useState(false);
+  const [showTeamPrizeSetup, setShowTeamPrizeSetup] = useState(false);
+  const [prizeView, setPrizeView] = useState<'individual' | 'teams'>('individual');
   const [showRename, setShowRename] = useState(false);
   const [renameValue, setRenameValue] = useState('');
   const [showDelete, setShowDelete] = useState(false);
@@ -390,7 +394,7 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
   // ── Prizes (multi-day only; never Teams Cup / League) ──
   const isPrizeEligible = event?.competition_type === 'multi_day';
   const { prizes } = useLeaderboardPrizes(isPrizeEligible ? leaderboardId : null);
-  const showPrizesTab = isPrizeEligible && isPrizesPanelVisible(isCreator, prizes);
+  const showIndividualPrizes = isPrizeEligible && isPrizesPanelVisible(isCreator, prizes);
   const expectedHolesInfo = useLeaderboardExpectedHoles(isPrizeEligible ? leaderboardId : null, true, rules.days);
   const prizeCandidates = useMemo(
     () => multiDayCandidates({
@@ -408,6 +412,44 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
     () => multiDayResultStats({ participants, accumulated, aggregation: rules.aggregation }),
     [participants, accumulated, rules.aggregation],
   );
+  // ── Team prizes (only with the team competition on); independent from individual prizes ──
+  const teamPrizesOn = isPrizeEligible && teamConfig.enabled;
+  const { prizes: teamPrizes } = useLeaderboardTeamPrizes(teamPrizesOn ? leaderboardId : null);
+  const showTeamPrizes = teamPrizesOn && isPrizesPanelVisible(isCreator, teamPrizes);
+  const showPrizesTab = showIndividualPrizes || showTeamPrizes;
+  const activePrizeView: 'individual' | 'teams' =
+    !showTeamPrizes ? 'individual' : !showIndividualPrizes ? 'teams' : prizeView;
+  // Same rows the Equipos tab shows; the accumulated row carries the three modes.
+  const teamRows = useMemo(
+    () => (teamPrizesOn ? buildTeamStandings({
+      teams, participants, standingsByDay,
+      rules: { aggregation: rules.aggregation, best_n: rules.best_n },
+      expectedHolesByDay: expectedHolesInfo.expectedHolesByDay,
+      configuredDays: rules.days.map(d => d.day_number),
+      teamSize: teamConfig.team_size, sortMode: 'net',
+    }) : []),
+    [teamPrizesOn, teams, participants, standingsByDay, rules, expectedHolesInfo.expectedHolesByDay, teamConfig.team_size],
+  );
+  const teamPrizeCandidates = useMemo(
+    () => teamCandidates({ rows: teamRows, aggregation: rules.aggregation }),
+    [teamRows, rules.aggregation],
+  );
+  const teamPrizeCandidatesProjection = useMemo(
+    () => teamCandidates({ rows: teamRows, aggregation: rules.aggregation, projection: true }),
+    [teamRows, rules.aggregation],
+  );
+  const teamPrizeStats = useMemo(() => teamResultStats(teamRows, rules.aggregation), [teamRows, rules.aggregation]);
+  const teamPrizeEntries = useMemo(
+    () => teams.map(t => ({ id: t.id, display_name: t.name, initials: teamInitials(t.name), avatar_color: t.color, profile_id: null })),
+    [teams],
+  );
+  const teamPrizeView = useMemo(() => ({
+    teamSize: teamConfig.team_size,
+    membersByTeam: Object.fromEntries(teams.map(t => [
+      t.id, participants.filter(p => p.cup_team_id === t.id).map(p => p.display_name),
+    ])),
+  }), [teams, participants, teamConfig.team_size]);
+
   const formatVsPar = (v: number): string => v === 0 ? 'E' : v > 0 ? `+${v}` : `${v}`;
   const vsParColor = (v: number): string => {
     if (v < 0) return 'text-green-600 font-semibold';
@@ -727,6 +769,9 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
             {isCreator && isPrizeEligible && !prizes?.exists && (
               <PrizesChip prizes={prizes} onClick={() => setShowPrizeSetup(true)} />
             )}
+            {showTeamPrizes && teamPrizes?.exists && (
+              <TeamPrizesChip prizes={teamPrizes} onClick={() => { setPrizeView('teams'); setSelectedTab('prizes'); }} />
+            )}
           </div>
         </div>
 
@@ -843,6 +888,47 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
 
               {showPrizesTab && (
                 <TabsContent value="prizes" className="mt-2">
+                  {showTeamPrizes && showIndividualPrizes && (
+                    <div className="mb-2 space-y-1">
+                      <div className="flex gap-1 rounded-md bg-muted p-1" role="group" aria-label={trs("Tipo de premios")}>
+                        {(['individual', 'teams'] as const).map(v => (
+                          <button
+                            key={v}
+                            type="button"
+                            aria-pressed={activePrizeView === v}
+                            onClick={() => setPrizeView(v)}
+                            className={cn(
+                              'flex-1 h-7 rounded text-xs font-semibold',
+                              activePrizeView === v ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground',
+                            )}
+                          >
+                            {v === 'individual' ? trs("Individual") : trs("Por equipos")}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground px-1 leading-snug">
+                        {trs("Son premios independientes: un jugador puede ganar en ambos.")}
+                      </p>
+                    </div>
+                  )}
+                  {activePrizeView === 'teams' ? (
+                    <PrizesPanel
+                      leaderboardId={event.id}
+                      isMultiDay
+                      team={teamPrizeView}
+                      participants={teamPrizeEntries}
+                      candidates={teamPrizeCandidates}
+                      candidatesProjection={teamPrizeCandidatesProjection}
+                      resultStats={teamPrizeStats}
+                      scoringModes={availableModes}
+                      expectedHolesInfo={{
+                        daysWithoutRound: expectedHolesInfo.daysWithoutRound,
+                        unreliable: expectedHolesInfo.unreliable,
+                      }}
+                      onOpenSetup={isCreator ? () => setShowTeamPrizeSetup(true) : undefined}
+                      leaderboardName={`${event.name} · ${trs("Equipos")}`}
+                    />
+                  ) : (
                   <PrizesPanel
                     leaderboardId={event.id}
                     isMultiDay
@@ -873,6 +959,7 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
                         : `${fmt(dates[0])} – ${fmt(dates[dates.length - 1])}`;
                     })()}
                   />
+                  )}
                 </TabsContent>
               )}
 
@@ -956,6 +1043,19 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
                 avatar_color: p.avatar_color,
                 handicap_for_leaderboard: p.handicap_for_leaderboard,
               }))}
+            />
+          )}
+
+          {teamPrizesOn && (
+            <PrizeSetupDialog
+              open={showTeamPrizeSetup}
+              onOpenChange={setShowTeamPrizeSetup}
+              leaderboardId={event.id}
+              isMultiDay
+              teamMode
+              scoringModes={event.scoring_modes || ['gross', 'net']}
+              days={rules.days}
+              participants={[]}
             />
           )}
 

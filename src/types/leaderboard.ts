@@ -188,6 +188,8 @@ export type FinalPayoutsSnapshot = PayoutResult & {
   participants: Record<string, {
     name: string; initials: string; color: string;
     hcp?: number | null; results?: Partial<Record<PrizeMode, string>>;
+    /** Team prizes only: member names when frozen, and whether the team was complete (eligible). */
+    members?: string[]; eligible?: boolean;
   }>;
   pools: { id: string; label: string; mode: PrizeMode; categoryId?: string | null; categoryName?: string | null }[];
   awards: { id: string; label: string; amount: number }[];

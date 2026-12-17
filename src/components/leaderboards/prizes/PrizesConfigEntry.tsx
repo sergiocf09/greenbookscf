@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trophy, ChevronRight } from 'lucide-react';
+import { Trophy, ChevronRight, Users } from 'lucide-react';
 import { trs } from '@/i18n/tr';
 import { cn } from '@/lib/utils';
 
@@ -46,5 +46,17 @@ export const PrizesConfigSection: React.FC<{ prizes: PrizeEntryStatus; onOpen: (
     <span className="text-xs text-primary font-medium inline-flex items-center">
       {trs('Configurar premios')}<ChevronRight className="h-4 w-4" />
     </span>
+  </button>
+);
+
+/** Complementary header chip: the tournament also has team prizes (never replaces the individual chip). */
+export const TeamPrizesChip: React.FC<{ prizes: PrizeEntryStatus; onClick: () => void }> = ({ prizes, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="text-[11px] px-2 py-0.5 rounded-full font-medium inline-flex items-center gap-1 border border-amber-500/50 bg-amber-500/10 text-foreground transition-colors"
+  >
+    <Users className="h-3 w-3" />
+    {`${trs('Premios equipos')} · ${prizeStatusLabel(prizes)}`}
   </button>
 );

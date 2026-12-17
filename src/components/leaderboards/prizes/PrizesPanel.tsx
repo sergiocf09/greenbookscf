@@ -22,6 +22,8 @@ import { computePrizePayouts, validatePrizeConfig } from '@/lib/leaderboardPrize
 import { withoutStaleWinners } from '@/lib/prizeCandidates';
 import { roundPayoutForDisplay } from '@/lib/prizeDisplayRounding';
 import { useLeaderboardPrizes, type LeaderboardPrizesState } from '@/hooks/useLeaderboardPrizes';
+import { useLeaderboardTeamPrizes } from '@/hooks/useLeaderboardTeamPrizes';
+import { perPlayerShare } from '@/lib/teamPrizes';
 import { buildAwardDisplaySections } from '@/lib/prizeAwardDisplay';
 import { buildPrizesSharePayouts, poolModeSubtitle, sharePayoutsFromSnapshot } from '@/lib/prizesShareData';
 import { PrizePlayerCard } from './PrizePlayerCard';
@@ -56,6 +58,17 @@ interface Props {
   dateLabel?: string;
   /** Display-only handicap and results (gross/net/points) per participant, shown next to pool winners. */
   resultStats?: PrizeResultStats;
+  /**
+   * Team prizes of a multi-day tournament: `participants`, `candidates` and `resultStats` are
+   * teams (id = team id) and the panel reads the team prizes row. Absent = individual prizes.
+   */
+  team?: TeamPrizesView;
+}
+
+export interface TeamPrizesView {
+  teamSize: number;
+  /** team id → member names as the roster shows them today (a frozen result uses its snapshot). */
+  membersByTeam: Record<string, string[]>;
 }
 
 /** Spanish word, plus the English word shown when the UI is in English. */
@@ -85,10 +98,12 @@ export const formatFrozenAt = (iso: string | null | undefined) => {
 
 export const PrizesPanel: React.FC<Props> = ({
   leaderboardId, isMultiDay, participants, candidates, candidatesProjection, scoringModes, expectedHolesInfo, onOpenSetup,
-  leaderboardName, dateLabel, resultStats,
+  leaderboardName, dateLabel, resultStats, team,
 }) => {
   const { profile } = useAuth();
-  const { prizes, loading, isCreator, setStatus, saving } = useLeaderboardPrizes(leaderboardId);
+  const individualPrizes = useLeaderboardPrizes(team ? null : leaderboardId);
+  const teamPrizes = useLeaderboardTeamPrizes(team ? leaderboardId : null);
+  const { prizes, loading, isCreator, setStatus, saving } = team ? teamPrizes : individualPrizes;
   const [freezeOpen, setFreezeOpen] = useState(false);
   const [freezeText, setFreezeText] = useState('');
   const [reopenOpen, setReopenOpen] = useState(false);
@@ -112,8 +127,10 @@ export const PrizesPanel: React.FC<Props> = ({
   // Live/draft view: provisional ranking with every confirmed hole so far, so players
   // can follow who is winning each prize during the round. Never frozen.
   const provisionalResult = useMemo<PayoutResult>(
-    () => (config ? computePrizePayouts({ config, awards: liveAwards, candidates: candidatesProjection }) : EMPTY_RESULT),
-    [config, liveAwards, candidatesProjection],
+    // Teams: a team short of players or holes would look better than it is, so even the live view
+    // pays only complete teams.
+    () => (config ? computePrizePayouts({ config, awards: liveAwards, candidates: team ? candidates : candidatesProjection }) : EMPTY_RESULT),
+    [config, liveAwards, candidatesProjection, candidates, team],
   );
   const exactResult: PayoutResult = isFinal
     ? (snapshot ? { ...EMPTY_RESULT, ...snapshot } : EMPTY_RESULT)
@@ -124,6 +141,9 @@ export const PrizesPanel: React.FC<Props> = ({
     const snap = snapshot?.participants?.[pid];
     if (snap) return { name: snap.name, initials: snap.initials, color: snap.color, profileId: partById.get(pid)?.profile_id ?? null };
     const p = partById.get(pid);
+    if (team) {
+      return { name: p?.display_name || trs('Equipo'), initials: p?.initials || 'EQ', color: p?.avatar_color || '#3B82F6', profileId: null };
+    }
     return {
       name: p ? formatPlayerName(p.display_name) : trs('Jugador'),
       initials: p?.initials || '??',
@@ -131,6 +151,13 @@ export const PrizesPanel: React.FC<Props> = ({
       profileId: p?.profile_id ?? null,
     };
   };
+
+  const membersOf = (pid: string): string[] =>
+    snapshot?.participants?.[pid]?.members ?? team?.membersByTeam[pid] ?? [];
+  /** Teams that cannot be paid: still in play (live) or incomplete when the prizes were frozen. */
+  const ineligibleTeams: string[] = !team ? [] : isFinal
+    ? Object.entries(snapshot?.participants ?? {}).filter(([, v]) => v.eligible === false).map(([id]) => id)
+    : candidates.filter(c => !c.completed).map(c => c.participantId);
 
   const poolsList = useMemo(() => {
     const catName = (id: string | null | undefined) =>
@@ -210,7 +237,9 @@ export const PrizesPanel: React.FC<Props> = ({
           {isCreator && (
             <>
               <p className="text-xs text-muted-foreground max-w-xs">
-                {trs('Define bolsas por lugar y premios especiales como los oyes.')}
+                {team
+                  ? trs('Define bolsas por lugar para los equipos.')
+                  : trs('Define bolsas por lugar y premios especiales como los oyes.')}
               </p>
               <Button size="sm" className="mt-1 gap-1.5" onClick={onOpenSetup}>
                 <Award className="h-4 w-4" />{trs('Configurar premios')}
@@ -248,6 +277,15 @@ export const PrizesPanel: React.FC<Props> = ({
       frozenAt: new Date().toISOString(),
       participants: Object.fromEntries(participants.map(p => {
         const st = resultStats?.[p.id];
+        if (team) {
+          // Teams freeze their name, members and results, and whether they were complete.
+          return [p.id, {
+            name: p.display_name, initials: p.initials || 'EQ', color: p.avatar_color || '#3B82F6',
+            ...(st ? { results: st.results } : {}),
+            members: team.membersByTeam[p.id] ?? [],
+            eligible: candidates.find(c => c.participantId === p.id)?.completed === true,
+          }];
+        }
         return [p.id, {
           name: formatPlayerName(p.display_name), initials: p.initials || '??', color: p.avatar_color || '#3B82F6',
           ...(st ? { hcp: st.hcp, results: st.results } : {}),
@@ -288,7 +326,9 @@ export const PrizesPanel: React.FC<Props> = ({
   };
 
   const freezeWarnings: string[] = [];
-  if (incompleteCount > 0) freezeWarnings.push(`${trs('Jugadores que aún no completan:')} ${incompleteCount}`);
+  if (incompleteCount > 0) {
+    freezeWarnings.push(`${team ? trs('Equipos que aún no completan:') : trs('Jugadores que aún no completan:')} ${incompleteCount}`);
+  }
   if (pendingAwards.length > 0) {
     freezeWarnings.push(`${trs('Premios especiales sin ganador:')} ${pendingAwards.length} (${fmtMoney(Math.round(strictResult.totalPendingAwards))})`);
   }
@@ -300,7 +340,7 @@ export const PrizesPanel: React.FC<Props> = ({
       <CardHeader className="pb-2 pt-3 px-4 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="text-base flex items-center gap-1.5">
-            <Trophy className="h-4 w-4 text-amber-500" />{trs('Premios')}
+            <Trophy className="h-4 w-4 text-amber-500" />{team ? trs('Premios por equipos') : trs('Premios')}
           </CardTitle>
           <div className="flex items-start gap-1">
             <StatusBadge status={status} frozenLabel={frozenLabel} />
@@ -316,7 +356,9 @@ export const PrizesPanel: React.FC<Props> = ({
           {status === 'draft'
             ? trs('Los participantes no ven estos premios hasta que los publiques.')
             : status === 'live'
-              ? trs('Provisional con los hoyos confirmados. Al congelar solo cuentan quienes completen sus 18 hoyos.')
+              ? (team
+                ? trs('Solo cobran los equipos completos: todos sus integrantes con todos los hoyos de todos los días.')
+                : trs('Provisional con los hoyos confirmados. Al congelar solo cuentan quienes completen sus 18 hoyos.'))
               : trs('Los premios quedaron congelados y ya no cambian con los scores.')}
         </p>
       </CardHeader>
@@ -325,16 +367,18 @@ export const PrizesPanel: React.FC<Props> = ({
         {/* Player summary */}
         <section className="space-y-1.5">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground px-1">
-            {trs('Resumen por jugador')}
+            {team ? trs('Resumen por equipo') : trs('Resumen por jugador')}
           </h3>
           {result.byParticipant.length === 0 ? (
             <div className="rounded-md border border-dashed py-4 text-center">
               <p className="text-sm text-muted-foreground">{trs('Aún no hay premios asignados')}</p>
               {!isFinal && inProgressCount > 0 && (
                 <p className="text-[11px] text-muted-foreground mt-0.5">
-                  {inProgressCount === 1
-                    ? trs('1 jugador sigue en curso')
-                    : `${inProgressCount} ${trs('jugadores siguen en curso')}`}
+                  {team
+                    ? `${inProgressCount} ${trs('equipo(s) siguen en juego')}`
+                    : inProgressCount === 1
+                      ? trs('1 jugador sigue en curso')
+                      : `${inProgressCount} ${trs('jugadores siguen en curso')}`}
                 </p>
               )}
             </div>
@@ -343,6 +387,19 @@ export const PrizesPanel: React.FC<Props> = ({
               {result.byParticipant.map(pp => {
                 const who = nameOf(pp.participantId);
                 const isMe = !!profile?.id && who.profileId === profile.id;
+                if (team) {
+                  return (
+                    <div key={pp.participantId} className="space-y-0.5">
+                      <PrizePlayerCard name={who.name} initials={who.initials} color={who.color} total={pp.total} items={pp.items} />
+                      <p className="px-1 text-[11px] text-muted-foreground leading-snug">
+                        <span className="break-words">{membersOf(pp.participantId).join(' · ')}</span>
+                        <span className="block font-medium">
+                          ≈ {fmtMoney(perPlayerShare(pp.total, team.teamSize))} {trs('por jugador')}
+                        </span>
+                      </p>
+                    </div>
+                  );
+                }
                 return (
                   <PrizePlayerCard
                     key={pp.participantId}
@@ -375,7 +432,9 @@ export const PrizesPanel: React.FC<Props> = ({
             const subtitle = poolModeSubtitle(pool.label, modeLabel);
             const rows = payout?.rows ?? [];
             const withStats = rows.some(r => !!statsOf(r.participantId));
-            const cols = withStats
+            const cols = team
+              ? 'grid-cols-[1.5rem_minmax(0,1fr)_2.5rem_4rem]'
+              : withStats
               ? 'grid-cols-[1.25rem_minmax(0,1fr)_1.75rem_2.25rem_3.5rem]'
               : 'grid-cols-[1.5rem_minmax(0,1fr)_4.5rem]';
             return (
@@ -394,7 +453,46 @@ export const PrizesPanel: React.FC<Props> = ({
                     <p className="text-xs text-muted-foreground py-1">{trs('Sin ganadores aún')}</p>
                   ) : (
                     <div className="text-sm">
-                      {withStats && (
+                      {team && (
+                        <>
+                          <div className={cn('grid items-center gap-1 pb-1 text-[10px] font-semibold uppercase text-muted-foreground', cols)}>
+                            <span className="text-center">#</span>
+                            <span>{trs('Equipo')}</span>
+                            <span className="text-center">{resultColumnLabel(pool.mode)}</span>
+                            <span className="text-right">{trs('Premio')}</span>
+                          </div>
+                          <ul className="divide-y">
+                            {rows.map(r => {
+                              const who = nameOf(r.participantId);
+                              const st = statsOf(r.participantId);
+                              return (
+                                <li key={r.participantId} className={cn('grid items-start gap-1 py-1.5', cols)}>
+                                  <span className="text-center font-bold text-muted-foreground tabular-nums">
+                                    {r.tied ? `T${r.rank}` : r.rank}
+                                  </span>
+                                  <span className="min-w-0">
+                                    <span className="flex items-center gap-1.5 min-w-0">
+                                      <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: who.color }} />
+                                      <span className="truncate font-semibold">{who.name}</span>
+                                    </span>
+                                    <span className="block text-[11px] text-muted-foreground leading-snug break-words">
+                                      {membersOf(r.participantId).join(' · ')}
+                                    </span>
+                                  </span>
+                                  <span className="text-center font-bold tabular-nums">{st?.results?.[pool.mode] ?? '–'}</span>
+                                  <span className="text-right">
+                                    <span className="block font-semibold tabular-nums">{fmtMoney(r.amount)}</span>
+                                    <span className="block text-[10px] text-muted-foreground tabular-nums whitespace-nowrap">
+                                      ≈ {fmtMoney(perPlayerShare(r.amount, team.teamSize))} {trs('c/u')}
+                                    </span>
+                                  </span>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </>
+                      )}
+                      {!team && withStats && (
                         <div className={cn('grid items-center gap-1 pb-1 text-[10px] font-semibold uppercase text-muted-foreground', cols)}>
                           <span className="text-center">#</span>
                           <span>{trs('Jugador')}</span>
@@ -403,6 +501,7 @@ export const PrizesPanel: React.FC<Props> = ({
                           <span className="text-right">{trs('Premio')}</span>
                         </div>
                       )}
+                      {!team && (
                       <ul className="divide-y">
                         {rows.map(r => {
                           const who = nameOf(r.participantId);
@@ -432,6 +531,7 @@ export const PrizesPanel: React.FC<Props> = ({
                           );
                         })}
                       </ul>
+                      )}
                     </div>
                   )}
                   {payout && payout.unallocated > 0 && (
@@ -505,9 +605,41 @@ export const PrizesPanel: React.FC<Props> = ({
         </Accordion>
         )}
 
+        {team && ineligibleTeams.length > 0 && (
+          <section className="space-y-1 rounded-md border border-dashed p-2.5">
+            <h3 className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              {trs('En juego · no elegible')}
+            </h3>
+            <ul className="space-y-1">
+              {ineligibleTeams.map(id => {
+                const who = nameOf(id);
+                return (
+                  <li key={id} className="min-w-0 text-sm">
+                    <span className="flex items-center gap-1.5 min-w-0">
+                      <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: who.color }} />
+                      <span className="truncate font-semibold">{who.name}</span>
+                    </span>
+                    <span className="block text-[11px] text-muted-foreground leading-snug break-words">
+                      {membersOf(id).join(' · ')}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="text-[11px] text-muted-foreground leading-snug">
+              {trs('Un equipo cobra solo cuando todos sus integrantes completan todos los hoyos de todos los días.')}
+            </p>
+          </section>
+        )}
+        {team && (
+          <p className="text-[11px] text-muted-foreground leading-snug px-1">
+            {trs('El monto por jugador es solo una referencia en partes iguales; cada equipo decide su reparto fuera de la app.')}
+          </p>
+        )}
+
         {/* Notices */}
         <div className="space-y-1">
-          {!isFinal && incompleteCount > 0 && (
+          {!team && !isFinal && incompleteCount > 0 && (
             <Notice>
               {incompleteCount === 1
                 ? trs('1 jugador aún no completa sus hoyos y no cobra todavía.')
@@ -585,7 +717,9 @@ export const PrizesPanel: React.FC<Props> = ({
           <AlertDialogHeader>
             <AlertDialogTitle>{trs('¿Congelar premios?')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {trs('Se guardará el reparto oficial actual (solo jugadores que completaron) y ya no cambiará con los scores. Escribe')}{' '}
+              {team
+                ? trs('Se guardará el reparto oficial actual (solo equipos completos) y ya no cambiará con los scores. Escribe')
+                : trs('Se guardará el reparto oficial actual (solo jugadores que completaron) y ya no cambiará con los scores. Escribe')}{' '}
               <strong>{trs('CONGELAR')}</strong>{' '}{trs('para confirmar.')}
             </AlertDialogDescription>
           </AlertDialogHeader>

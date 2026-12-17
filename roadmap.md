@@ -74,4 +74,7 @@
 ## Multi-day day rounds (phase 3 of 4)
 - [x] Migration 0048, per-day round status, create/rebuild dialog (by team / mixed / copy previous day / manual), 12 groups x 6 players, score-safe rebuild. Full suite: 320 pass, 0 fail, 11 skipped. Temp data removed.
 - [ ] Owner decision pending: keep the auto-restore limit for future-dated rounds as is, or narrow it to multi-day tournament rounds.
-- [ ] Phase 4 (team prizes): wait for the owner's brief.
+
+## Multi-day team prizes (phase 4 of 4)
+- [x] Migrations 0049/0050 (leaderboard_team_prizes with mirrored access rules), team prizes hook, teamCandidates adapter, Individual | Por equipos selector, team rows with members and per-player reference, freeze snapshot with members, complementary header chip. Temp data removed.
+- [ ] Not built by owner's decision: team prizes in Historical Balances / personal stats.

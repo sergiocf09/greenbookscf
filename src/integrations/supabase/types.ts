@@ -1370,6 +1370,48 @@ export type Database = {
           },
         ]
       }
+      leaderboard_team_prizes: {
+        Row: {
+          awards: NonNullable<Json>
+          config: NonNullable<Json>
+          created_at: string
+          final_payouts: Json | null
+          finalized_at: string | null
+          leaderboard_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          awards?: NonNullable<Json>
+          config?: NonNullable<Json>
+          created_at?: string
+          final_payouts?: Json | null
+          finalized_at?: string | null
+          leaderboard_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          awards?: NonNullable<Json>
+          config?: NonNullable<Json>
+          created_at?: string
+          final_payouts?: Json | null
+          finalized_at?: string | null
+          leaderboard_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leaderboard_team_prizes_leaderboard_id_fkey"
+            columns: ["leaderboard_id"]
+            isOneToOne: true
+            referencedRelation: "leaderboard_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ledger_transactions: {
         Row: {
           amount: number

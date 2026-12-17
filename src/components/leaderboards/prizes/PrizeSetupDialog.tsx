@@ -29,6 +29,7 @@ import {
 } from '@/lib/prizeSlots';
 import { splitPoolByCategories, type CategorySplitMode } from '@/lib/prizeCategoryPools';
 import { useLeaderboardPrizes, type LeaderboardPrizesState } from '@/hooks/useLeaderboardPrizes';
+import { useLeaderboardTeamPrizes } from '@/hooks/useLeaderboardTeamPrizes';
 import { useLeaderboardPar3Slots } from '@/hooks/useLeaderboardPar3Slots';
 import type {
   MultiDayDay, PrizeCategory, PrizeConfig, PrizeMode, PrizePool, PrizeTier, SpecialAward,
@@ -50,6 +51,11 @@ interface Props {
   scoringModes: string[];
   days?: MultiDayDay[];
   participants: PrizeSetupParticipant[];
+  /**
+   * Team prizes of a multi-day tournament: same pools, places, amounts and pool exclusions, saved
+   * in their own table. No handicap categories, special awards or manual exclusions.
+   */
+  teamMode?: boolean;
 }
 
 const NONE = '__none';
@@ -230,10 +236,12 @@ const CountChips: React.FC<{
 /* ── Dialog ── */
 
 export const PrizeSetupDialog: React.FC<Props> = ({
-  open, onOpenChange, leaderboardId, isMultiDay, scoringModes, days, participants,
+  open, onOpenChange, leaderboardId, isMultiDay, scoringModes, days, participants, teamMode = false,
 }) => {
-  const { prizes, isCreator, savePrizes, setStatus, saving, refetch } = useLeaderboardPrizes(leaderboardId);
-  const par3 = useLeaderboardPar3Slots(leaderboardId, isMultiDay, days, open);
+  const individualPrizes = useLeaderboardPrizes(teamMode ? null : leaderboardId);
+  const teamPrizes = useLeaderboardTeamPrizes(teamMode ? leaderboardId : null);
+  const { prizes, isCreator, savePrizes, setStatus, saving, refetch } = teamMode ? teamPrizes : individualPrizes;
+  const par3 = useLeaderboardPar3Slots(leaderboardId, isMultiDay, days, open && !teamMode);
 
   const availableModes = useMemo<PrizeMode[]>(() => {
     const m = ALL_MODES.filter(x => (scoringModes || []).includes(x));
@@ -638,10 +646,12 @@ export const PrizeSetupDialog: React.FC<Props> = ({
           <DialogHeader className="space-y-1 border-b px-4 pb-3 pt-4 text-left">
             <DialogTitle className="flex items-center gap-2">
               <Award className="h-5 w-5 text-primary" />
-              {trs('Configurar premios')}
+              {teamMode ? trs('Configurar premios por equipos') : trs('Configurar premios')}
             </DialogTitle>
             <DialogDescription className="text-xs">
-              {trs('Define bolsas por lugar, categorías y premios especiales. Los montos no llevan moneda.')}
+              {teamMode
+                ? trs('Define bolsas por lugar para los equipos. Los montos no llevan moneda.')
+                : trs('Define bolsas por lugar, categorías y premios especiales. Los montos no llevan moneda.')}
             </DialogDescription>
           </DialogHeader>
 
@@ -690,6 +700,7 @@ export const PrizeSetupDialog: React.FC<Props> = ({
                 </AccordionItem>
 
                 {/* b) Categories */}
+                {!teamMode && (
                 <AccordionItem value="categories">
                   <AccordionTrigger className="py-3 hover:no-underline">
                     <SectionTitle
@@ -795,6 +806,8 @@ export const PrizeSetupDialog: React.FC<Props> = ({
                   </AccordionContent>
                 </AccordionItem>
 
+                )}
+
                 {/* c) Pools */}
                 <AccordionItem value="pools">
                   <AccordionTrigger className="py-3 hover:no-underline">
@@ -833,6 +846,7 @@ export const PrizeSetupDialog: React.FC<Props> = ({
                                   ))}
                                 </SelectContent>
                               </Select>
+                              {!teamMode && (
                               <Select
                                 value={pool.categoryId ?? NONE}
                                 onValueChange={v => setPoolCategory(pool.id, v)}
@@ -846,6 +860,7 @@ export const PrizeSetupDialog: React.FC<Props> = ({
                                   ))}
                                 </SelectContent>
                               </Select>
+                              )}
                             </div>
                             {useCategories && config.categories.length > 0 && pool.categoryId == null && (
                               <div className="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5">
@@ -941,6 +956,7 @@ export const PrizeSetupDialog: React.FC<Props> = ({
                               {availableModes.map(m => <SelectItem key={m} value={m}>{trs(MODE_LABEL[m])}</SelectItem>)}
                             </SelectContent>
                           </Select>
+                          {!teamMode && (
                           <Select
                             value={newPoolCategory}
                             onValueChange={setNewPoolCategory}
@@ -954,6 +970,7 @@ export const PrizeSetupDialog: React.FC<Props> = ({
                               ))}
                             </SelectContent>
                           </Select>
+                          )}
                         </div>
                         <Button size="sm" className="h-8 w-full text-xs" onClick={addPool}>
                           <Plus className="mr-1 h-3.5 w-3.5" />{trs('Agregar bolsa')}
@@ -1015,6 +1032,10 @@ export const PrizeSetupDialog: React.FC<Props> = ({
                                   <span>{trs('Quien gane en')} <strong>{prev.label || trs('sin nombre')}</strong> {trs('no cobra aquí')}</span>
                                 </label>
                               ))}
+                              {teamMode && earlier.length === 0 && (
+                                <p className="text-[11px] text-muted-foreground">{trs('Primera bolsa: no tiene exclusiones.')}</p>
+                              )}
+                              {!teamMode && (
                               <div className="space-y-1.5">
                                 <Select
                                   value=""
@@ -1049,6 +1070,7 @@ export const PrizeSetupDialog: React.FC<Props> = ({
                                   </div>
                                 )}
                               </div>
+                              )}
                             </div>
                           );
                         })}
@@ -1058,6 +1080,7 @@ export const PrizeSetupDialog: React.FC<Props> = ({
                 )}
 
                 {/* e) Special awards */}
+                {!teamMode && (
                 <AccordionItem value="awards">
                   <AccordionTrigger className="py-3 hover:no-underline">
                     <SectionTitle title={trs('Premios especiales')} hint={`${awards.length}`} />
@@ -1186,6 +1209,7 @@ export const PrizeSetupDialog: React.FC<Props> = ({
                     </fieldset>
                   </AccordionContent>
                 </AccordionItem>
+                )}
               </Accordion>
             </div>
           )}

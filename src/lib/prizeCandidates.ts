@@ -6,6 +6,7 @@
 import type { StandingsEntry } from '@/hooks/useLeaderboards';
 import type { AccumulatedStanding, DayStanding } from '@/lib/leaderboardAggregation';
 import type { MultiDayDay, PrizeCandidate } from '@/types/leaderboard';
+import type { TeamStandingRow } from '@/lib/teamStandings';
 
 export function singleDayCandidates(params: {
   standings: StandingsEntry[];
@@ -82,4 +83,32 @@ export function withoutStaleWinners<T extends { winnerParticipantId?: string | n
   return (awards || []).map(a =>
     a.winnerParticipantId && !ids.has(a.winnerParticipantId) ? { ...a, winnerParticipantId: null } : a,
   );
+}
+
+/**
+ * Teams of a multi-day tournament as prize candidates (participantId = team id).
+ * Reads the rows buildTeamStandings already produced: nothing is recomputed per player.
+ * Strict: only complete teams (every member with the expected holes on every configured day).
+ * Projection: any team with holes played, used to count the teams still in play.
+ */
+export function teamCandidates(params: {
+  rows: TeamStandingRow[];
+  aggregation: 'sum' | 'best_n';
+  projection?: boolean;
+}): PrizeCandidate[] {
+  const { rows, aggregation, projection = false } = params;
+  const bestN = aggregation === 'best_n';
+  return (rows || []).map(row => {
+    const acc = row.accumulated;
+    if (!acc) {
+      return { participantId: row.teamId, completed: false, metrics: { gross: 0, net: 0, stableford: 0 } };
+    }
+    return {
+      participantId: row.teamId,
+      completed: projection ? row.maxHoles > 0 : row.complete,
+      metrics: bestN
+        ? { gross: acc.bestNGross ?? 0, net: acc.bestNNetVsPar ?? 0, stableford: acc.bestNStableford ?? 0 }
+        : { gross: acc.totalGrossVsPar, net: acc.totalNetVsPar, stableford: acc.totalStableford },
+    };
+  });
 }
