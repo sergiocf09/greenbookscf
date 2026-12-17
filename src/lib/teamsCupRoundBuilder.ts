@@ -54,6 +54,12 @@ export interface CreateRoundFromCupInput {
    * that cannot be rebuilt. Teams Cup leaves this unset and keeps its own behaviour.
    */
   protectScores?: boolean;
+  /**
+   * Multi-day tournaments only. The round's organizer plays only when the roster groups
+   * include them: create_round always seats the organizer in group 1, so that seat is removed
+   * when they are not in `groups`. They stay on rounds.organizer_id and keep managing the round.
+   */
+  organizerOnlyIfSelected?: boolean;
 }
 
 interface CupParticipantRow {
@@ -70,7 +76,7 @@ export async function createRoundFromCup(input: CreateRoundFromCupInput): Promis
   const {
     leaderboardId, organizerProfileId, courseId, teeColor,
     startingHole, roundHoles, date, groups, playerOverrides, existingRoundId,
-    targetSlot, protectScores,
+    targetSlot, protectScores, organizerOnlyIfSelected,
   } = input;
 
   // 1. Load all selected participants in one go.
@@ -330,6 +336,13 @@ export async function createRoundFromCup(input: CreateRoundFromCupInput): Promis
     if (playerRows.length > 0) {
       const { error: rpErr } = await supabase.from('round_players').insert(playerRows);
       if (rpErr) throw rpErr;
+    }
+
+    // 5b. A tournament organizer who is not in the groups does not play: drop the seat
+    //     create_round gave them (only after the other players exist).
+    if (!reusing && organizerOnlyIfSelected && organizerTargetGroupNumber == null && organizerRoundPlayerId) {
+      const { error: delOrgErr } = await supabase.from('round_players').delete().eq('id', organizerRoundPlayerId);
+      if (delOrgErr) throw delOrgErr;
     }
 
     // 6. Link the round to the leaderboard (skip if reusing — link already exists).

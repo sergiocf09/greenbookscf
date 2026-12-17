@@ -13,6 +13,8 @@ import { EditLeagueConfigDialog } from '@/components/leaderboards/EditLeagueConf
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -59,6 +61,8 @@ export const LeaderboardsInlineView: React.FC<LeaderboardsInlineViewProps> = ({
   const [mdAggregation, setMdAggregation] = useState<'sum' | 'best_n'>('sum');
   const [mdBestN, setMdBestN] = useState<number>(2);
   const [mdTeamConfig, setMdTeamConfig] = useState<TeamConfig>({ enabled: false, team_size: 2 });
+  // Whoever creates a tournament plays in it unless they say otherwise.
+  const [mdCreatorPlays, setMdCreatorPlays] = useState(true);
 
   const addDay = () => setMdDays(prev => [...prev, { date: prev[prev.length - 1]?.date || todayStr, label: '' }]);
   const removeDay = (idx: number) => setMdDays(prev => prev.filter((_, i) => i !== idx));
@@ -74,6 +78,7 @@ export const LeaderboardsInlineView: React.FC<LeaderboardsInlineViewProps> = ({
     setMdAggregation('sum');
     setMdBestN(2);
     setMdTeamConfig({ enabled: false, team_size: 2 });
+    setMdCreatorPlays(true);
   };
 
 
@@ -118,6 +123,14 @@ export const LeaderboardsInlineView: React.FC<LeaderboardsInlineViewProps> = ({
         competition_type: 'multi_day',
         rules_json: rules as unknown as Record<string, any>,
       });
+      if (result && mdCreatorPlays && profile) {
+        const hcp = Math.round(Number(profile.current_handicap) || 0);
+        const { error: selfErr } = await supabase.from('leaderboard_participants').upsert([{
+          leaderboard_id: result.id, profile_id: profile.id,
+          handicap_for_leaderboard: hcp, match_handicap: hcp, tee_color: 'white', is_active: true,
+        }], { onConflict: 'leaderboard_id,profile_id' });
+        if (selfErr) toast.error(trs("No se pudo agregarte como jugador; hazlo desde la pestaña Jugadores."));
+      }
     } else {
       result = await createEvent({
         name: formName.trim(),
@@ -424,6 +437,18 @@ export const LeaderboardsInlineView: React.FC<LeaderboardsInlineViewProps> = ({
                 </div>
 
                 <TeamConfigFields value={mdTeamConfig} onChange={setMdTeamConfig} />
+
+                <div className="space-y-1 rounded-md border p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="creator-plays-switch" className="text-sm">{trs("Voy a jugar en este torneo")}</Label>
+                    <Switch id="creator-plays-switch" checked={mdCreatorPlays} onCheckedChange={setMdCreatorPlays} />
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-snug">
+                    {mdCreatorPlays
+                      ? trs("Quedarás en la lista de jugadores y podrás asignarte a un equipo.")
+                      : trs("Solo administrarás el torneo: no aparecerás como jugador ni en los grupos de juego.")}
+                  </p>
+                </div>
 
                 <Button variant="outline" onClick={() => setCreateType(null)} className="w-full">
                   {trs("← Atrás")}

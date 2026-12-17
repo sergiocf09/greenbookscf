@@ -2,8 +2,8 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { createEvent, update, toastError } = vi.hoisted(() => ({
-  createEvent: vi.fn(), update: vi.fn(), toastError: vi.fn(),
+const { createEvent, update, upsert, toastError } = vi.hoisted(() => ({
+  createEvent: vi.fn(), update: vi.fn(), upsert: vi.fn(), toastError: vi.fn(),
 }));
 vi.mock('@/i18n/tr', () => ({ trs: (s: string) => s }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ profile: { id: 'creator' } }) }));
@@ -15,6 +15,7 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {
   rpc: vi.fn().mockResolvedValue({ data: false, error: null }),
   from: () => ({
     select: () => ({ eq: () => Promise.resolve({ data: [], count: 0 }) }),
+    upsert: (rows: unknown) => { upsert(rows); return Promise.resolve({ error: null }); },
     update: (value: unknown) => { update(value); return { eq: () => Promise.resolve({ error: null }) }; },
   }),
 } }));
@@ -47,6 +48,20 @@ describe('One-day tournament configuration', () => {
     expect(params.rules_json.days).toHaveLength(1);
     expect(params.start_date).toBe(params.end_date);
     expect(params.rules_json.team_config).toEqual({ enabled: true, team_size: 3 });
+    // By default the creator plays: they are added to the roster.
+    await waitFor(() => expect(upsert).toHaveBeenCalledOnce());
+    expect(upsert.mock.calls[0][0][0]).toMatchObject({ leaderboard_id: 'new-tournament', profile_id: 'creator' });
+  });
+  it('a creator who will not play is left out of the roster', async () => {
+    const onNav = vi.fn();
+    render(<LeaderboardsInlineView onNavigateToDetail={onNav} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Crear Leaderboard' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Torneo Jugadores, equipos, grupos de juego y premios' }));
+    fireEvent.change(screen.getByPlaceholderText('Ej: Copa de Verano'), { target: { value: 'Sin jugar' } });
+    fireEvent.click(screen.getByRole('switch', { name: 'Voy a jugar en este torneo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Crear torneo' }));
+    await waitFor(() => expect(onNav).toHaveBeenCalled());
+    expect(upsert).not.toHaveBeenCalled();
   });
   it('does not allow creation without a dated day', () => {
     openTournament();

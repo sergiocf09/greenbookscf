@@ -182,6 +182,20 @@ export const MultiDayRosterTab: React.FC<Props> = ({
         </div>
       )}
 
+      {canEdit && profile && !selfIsParticipant && (
+        <div className="rounded-lg border border-primary/30 bg-primary/5 p-2.5 flex items-center gap-2" data-testid="roster-add-self">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold">{trs("No estás en la lista de jugadores")}</p>
+            <p className="text-[11px] text-muted-foreground leading-snug">
+              {trs("Administras el torneo sin jugar. Si vas a jugar, agrégate.")}
+            </p>
+          </div>
+          <Button size="sm" variant="outline" className="h-8 px-2 text-xs gap-1 shrink-0" onClick={handleAddSelf}>
+            <UserPlus className="h-3.5 w-3.5" />{trs("Agregarme")}
+          </Button>
+        </div>
+      )}
+
       {teamSize ? (
         <MultiDayTeamsSection
           leaderboardId={leaderboardId}

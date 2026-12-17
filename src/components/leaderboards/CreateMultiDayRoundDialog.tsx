@@ -164,10 +164,10 @@ export const CreateMultiDayRoundDialog: React.FC<Props> = ({
   const placed = useMemo(() => new Set(groups.flat()), [groups]);
   const benched = participants.filter(p => !placed.has(p.id));
   const playingCount = placed.size;
-  // A new round always seats its organizer in group 1, also when they do not play this day.
+  // Whoever builds the round plays only when the roster groups include them.
+  const validation = validatePlayGroups(groups);
   const organizerPart = participants.find(p => p.profile_id === organizerProfileId);
-  const organizerExtra = !rebuild && (!organizerPart || !placed.has(organizerPart.id)) ? 1 : 0;
-  const validation = validatePlayGroups(groups, undefined, organizerExtra);
+  const organizerNotPlaying = !rebuild && (!organizerPart || !placed.has(organizerPart.id));
 
   const move = (id: string, target: number | 'new' | null) => {
     setGroups(prev => movePlayer(prev, id, target));
@@ -207,6 +207,7 @@ export const CreateMultiDayRoundDialog: React.FC<Props> = ({
         existingRoundId: rebuild?.roundId ?? null,
         targetSlot: null,
         protectScores: true,
+        organizerOnlyIfSelected: true,
       });
       toast.success(rebuild ? trs("Grupos recreados") : trs("Ronda creada y vinculada"));
       queryClient.invalidateQueries({ queryKey: ['leaderboard_events'] });
@@ -352,10 +353,10 @@ export const CreateMultiDayRoundDialog: React.FC<Props> = ({
                 <span>{lastResult?.unplaced.length} {trs("jugadores no cupieron y quedaron como «No juega».")}</span>
               </p>
             )}
-            {organizerExtra > 0 && (
+            {organizerNotPlaying && (
               <p className="text-[11px] text-muted-foreground flex gap-1">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-px" />
-                <span>{trs("No estás entre los jugadores de este día: como organizador de la ronda quedarás en el Grupo 1.")}</span>
+                <span>{trs("No estás entre los jugadores de este día: administrarás la ronda sin jugarla.")}</span>
               </p>
             )}
 

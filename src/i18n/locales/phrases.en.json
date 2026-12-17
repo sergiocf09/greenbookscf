@@ -1847,7 +1847,7 @@
   "📓 Captura de Scores": "📓 Score Entry",
   "🔄 Matriz de Hándicaps": "🔄 Handicap Matrix",
   "18 hoyos": "18 holes",
-  "Agregarme": "Add Me",
+  "Agregarme": "Add me",
   "Cerrada": "Closed",
   "Cerrado": "Closed",
   "Das": "Give",
@@ -2453,5 +2453,12 @@
   "Aún sin resultado": "No result yet",
   "Un equipo aparece en el reparto cuando tiene todos sus integrantes y hoyos confirmados.": "A team shows in the payouts once it has all its members and confirmed holes.",
   "1 equipo aún no completa sus hoyos; al congelar solo cobran los completos.": "1 team hasn't finished its holes; when frozen, only complete teams are paid.",
-  "equipos aún no completan sus hoyos; al congelar solo cobran los completos.": "teams haven't finished their holes; when frozen, only complete teams are paid."
+  "equipos aún no completan sus hoyos; al congelar solo cobran los completos.": "teams haven't finished their holes; when frozen, only complete teams are paid.",
+  "No estás entre los jugadores de este día: administrarás la ronda sin jugarla.": "You are not among this day's players: you will manage the round without playing it.",
+  "No estás en la lista de jugadores": "You are not on the player list",
+  "Administras el torneo sin jugar. Si vas a jugar, agrégate.": "You manage the tournament without playing. If you will play, add yourself.",
+  "Voy a jugar en este torneo": "I will play in this tournament",
+  "Quedarás en la lista de jugadores y podrás asignarte a un equipo.": "You will be on the player list and can assign yourself to a team.",
+  "Solo administrarás el torneo: no aparecerás como jugador ni en los grupos de juego.": "You will only manage the tournament: you won't appear as a player or in the playing groups.",
+  "No se pudo agregarte como jugador; hazlo desde la pestaña Jugadores.": "Could not add you as a player; do it from the Players tab."
 }
