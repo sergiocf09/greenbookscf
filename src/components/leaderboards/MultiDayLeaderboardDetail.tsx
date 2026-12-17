@@ -496,13 +496,13 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
     } finally { setSavingParticipation(false); }
   };
 
-  const participationControl = (part: Participant) => isCreator && (
-    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0"
+  const participationControl = (part: Participant, edgeClassName?: string) => isCreator && (
+    <Button type="button" variant="ghost" size="icon" className={cn('h-6 w-6 shrink-0', edgeClassName)}
       disabled={savingParticipation || prizes?.status === 'final'}
       aria-label={`${trs(part.individual_enabled === false ? 'Incluir en individual' : 'Excluir de individual')}: ${part.display_name}`}
       title={trs(prizes?.status === 'final' ? 'Reabre los premios individuales para cambiar la participación.' : part.individual_enabled === false ? 'Incluir en individual' : 'Excluir de individual')}
       onClick={() => setParticipationTarget(part)}>
-      {part.individual_enabled === false ? <Plus className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5 text-muted-foreground" />}
+      {part.individual_enabled === false ? <Plus className="!h-2.5 !w-2.5" /> : <X className="!h-2.5 !w-2.5 text-muted-foreground" />}
     </Button>
   );
   const excludedPlayers = () => {
@@ -557,7 +557,8 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
             : e.netVsPar;
           return (
             <tr key={e.participantId} className="border-b hover:bg-muted/50">
-              <td className="text-center font-bold text-muted-foreground py-1.5">
+              <td className="relative text-center font-bold text-muted-foreground py-1.5">
+                {participationControl(part, 'absolute -left-3 top-1/2 -translate-y-1/2 w-4')}
                 {has ? idx + 1 : '-'}
               </td>
               <td className="py-1.5 px-1">
@@ -569,7 +570,6 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
                     isLoggedInUser={part.profile_id === profile?.id}
                   />
                   <span className="font-semibold text-sm truncate">{part.display_name}</span>
-                  {participationControl(part)}
                 </div>
               </td>
               <td className="text-center text-xs text-muted-foreground py-1.5">
@@ -641,7 +641,10 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
                 const total = getTotal(a);
                 return (
                   <tr key={a.participantId} className="border-b">
-                    <td className={cn(rowH, 'text-center font-bold text-muted-foreground px-1')}>{idx + 1}</td>
+                    <td className={cn(rowH, 'relative text-center font-bold text-muted-foreground px-1')}>
+                      {participationControl(part, 'absolute left-0 top-1/2 -translate-y-1/2 w-3')}
+                      {idx + 1}
+                    </td>
                     <td className={cn(rowH, 'px-1')}>
                       <div className="flex items-center gap-1.5">
                         <PlayerAvatar
@@ -651,7 +654,6 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
                           isLoggedInUser={part.profile_id === profile?.id}
                         />
                         <span className="font-semibold text-xs truncate min-w-0 flex-1">{part.display_name}</span>
-                        {participationControl(part)}
                       </div>
                     </td>
                     <td className={cn(rowH, 'text-center text-base px-1 bg-primary/5',
