@@ -1178,6 +1178,7 @@ export type Database = {
           guest_name: string | null
           handicap_for_leaderboard: number
           id: string
+          individual_enabled: boolean
           is_active: boolean
           joined_at: string
           leaderboard_id: string
@@ -1195,6 +1196,7 @@ export type Database = {
           guest_name?: string | null
           handicap_for_leaderboard?: number
           id?: string
+          individual_enabled?: boolean
           is_active?: boolean
           joined_at?: string
           leaderboard_id: string
@@ -1211,6 +1213,7 @@ export type Database = {
           guest_name?: string | null
           handicap_for_leaderboard?: number
           id?: string
+          individual_enabled?: boolean
           is_active?: boolean
           joined_at?: string
           leaderboard_id?: string

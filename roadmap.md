@@ -82,3 +82,7 @@
 ## Tournaments of one or more days
 - [x] Creation starts with one dated day and allows adding/removing extra days; creation and editing accept one day using the existing multi_day roster/teams/rounds/prizes flow. Creation and editing dialogs have a dynamic-height scroll limit. Standard leaderboard flow, standings, prizes engine, Index.tsx and real rows untouched.
 - [x] Four form tests cover one-day creation with teams of three, rejection without a date, removal down to one day, and single-day editing. Signed-in 360x611 browser confirms the expanded teams/Stableford form scrolls to the enabled Create tournament action and day add/remove works. Browser did not save any tournament or change real data; desktop and English visual checks not exercised.
+
+## Tournament individual participation
+- [x] Reversible manager-only individual exclusion (0055/0056), preserving roster/teams/scores and frozen prizes; no simulations.
+- [x] SQL rollback checks: creator/admin exclusion/restoration, outsider/anon denial, frozen lock/reopen, stale-freeze guard and roster unchanged; zero temporary rows remain. Signed-in 360px browser with intercepted fixture data verifies exclusion, re-entry, team members and provisional prize reassignment, including reopening the page and no horizontal overflow. Real tournaments untouched; desktop/English/another administrator session not exercised. Five new unit tests; full suite 359 pass / 0 fail / same 11 skipped.

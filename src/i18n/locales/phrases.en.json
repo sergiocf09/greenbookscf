@@ -2466,5 +2466,12 @@
   "Voy a jugar en este torneo": "I will play in this tournament",
   "Quedarás en la lista de jugadores y podrás asignarte a un equipo.": "You will be on the player list and can assign yourself to a team.",
   "Solo administrarás el torneo: no aparecerás como jugador ni en los grupos de juego.": "You will only manage the tournament: you won't appear as a player or in the playing groups.",
-  "No se pudo agregarte como jugador; hazlo desde la pestaña Jugadores.": "Could not add you as a player; do it from the Players tab."
+  "No se pudo agregarte como jugador; hazlo desde la pestaña Jugadores.": "Could not add you as a player; do it from the Players tab.",
+  "Participación individual actualizada": "Individual participation updated",
+  "Reabre los premios individuales para cambiar la participación.": "Reopen individual prizes to change participation.",
+  "No se pudo cambiar la participación individual": "Could not change individual participation",
+  "Incluir en individual": "Include in individual competition",
+  "Excluir de individual": "Exclude from individual competition",
+  "Fuera de individual": "Out of individual competition",
+  "Solo cambia su participación y premios individuales. Sus equipos, scores y apuestas no cambian. Puedes volver a incluirlo con el mismo botón.": "Only individual participation and prizes change. Teams, scores and bets stay unchanged. You can include this player again with the same button."
 }

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
-import { ArrowLeft, Loader2, Trophy, Share2, Users, Copy, Hash, RefreshCw, Calendar, Settings, Pencil, Trash2, CheckCircle, Link2Off, Link, Award, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Loader2, Trophy, Share2, Users, Copy, Hash, RefreshCw, Calendar, Settings, Pencil, Trash2, CheckCircle, Link2Off, Link, Award, ShieldCheck, X, Plus } from 'lucide-react';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
@@ -33,6 +33,7 @@ import { multiDayResultStats } from '@/lib/prizeResultStats';
 import { useLeaderboardExpectedHoles } from '@/hooks/useLeaderboardExpectedHoles';
 import { useLeaderboardPrizes } from '@/hooks/useLeaderboardPrizes';
 import { cn } from '@/lib/utils';
+import { individualParticipants, individualStandings } from '@/lib/individualParticipation';
 import { toast } from 'sonner';
 
 import { formatPlayerName, disambiguateInitials } from '@/lib/playerInput';
@@ -57,6 +58,7 @@ import { parseLocalDate } from '@/lib/dateUtils';
 type SortMode = 'gross' | 'net' | 'stableford';
 
 interface Participant {
+  individual_enabled?: boolean;
   is_guest?: boolean;
   id: string;
   profile_id: string | null;
@@ -129,6 +131,8 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
   const [showLinkedRounds, setShowLinkedRounds] = useState(false);
   const [linkedRounds, setLinkedRounds] = useState<Array<{ round_id: string; date: string; course_name: string; day_number: number | null }>>([]);
   const [unlinkingId, setUnlinkingId] = useState<string | null>(null);
+  const [participationTarget, setParticipationTarget] = useState<Participant | null>(null);
+  const [savingParticipation, setSavingParticipation] = useState(false);
 
   const todayStr = format(new Date(), 'yyyy-MM-dd');
   const teamConfig = useMemo(() => resolveTeamConfig(event?.rules_json), [event]);
@@ -180,6 +184,7 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
         const prof = p.profile_id ? profileMap[p.profile_id] : null;
         return {
           id: p.id,
+          individual_enabled: p.individual_enabled,
           profile_id: p.profile_id,
           is_guest: !p.profile_id || prof?.is_ghost === true,
           guest_name: p.guest_name,
@@ -392,6 +397,8 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
     () => computeAccumulatedStandings(standingsByDay, rules.aggregation, rules.best_n, sortMode),
     [standingsByDay, rules.aggregation, rules.best_n, sortMode],
   );
+  const individualRoster = useMemo(() => individualParticipants(participants), [participants]);
+  const individualAccumulated = useMemo(() => individualStandings(accumulated, participants), [accumulated, participants]);
 
   // ── Prizes (multi-day only; never Teams Cup / League) ──
   const isPrizeEligible = event?.competition_type === 'multi_day';
@@ -400,15 +407,15 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
   const expectedHolesInfo = useLeaderboardExpectedHoles(isPrizeEligible ? leaderboardId : null, true, rules.days);
   const prizeCandidates = useMemo(
     () => multiDayCandidates({
-      participants, standingsByDay, rules, expectedHolesByDay: expectedHolesInfo.expectedHolesByDay, accumulated,
+      participants: individualRoster, standingsByDay, rules, expectedHolesByDay: expectedHolesInfo.expectedHolesByDay, accumulated,
     }),
-    [participants, standingsByDay, rules, expectedHolesInfo.expectedHolesByDay, accumulated],
+    [individualRoster, standingsByDay, rules, expectedHolesInfo.expectedHolesByDay, accumulated],
   );
   const prizeCandidatesProjection = useMemo(
     () => multiDayCandidates({
-      participants, standingsByDay, rules, expectedHolesByDay: expectedHolesInfo.expectedHolesByDay, accumulated, projection: true,
+      participants: individualRoster, standingsByDay, rules, expectedHolesByDay: expectedHolesInfo.expectedHolesByDay, accumulated, projection: true,
     }),
-    [participants, standingsByDay, rules, expectedHolesInfo.expectedHolesByDay, accumulated],
+    [individualRoster, standingsByDay, rules, expectedHolesInfo.expectedHolesByDay, accumulated],
   );
   const prizeResultStats = useMemo(
     () => multiDayResultStats({ participants, accumulated, aggregation: rules.aggregation }),
@@ -470,6 +477,44 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
     }
   };
 
+  const changeParticipation = async () => {
+    if (!participationTarget || savingParticipation || !isCreator) return;
+    setSavingParticipation(true);
+    try {
+      const { data, error } = await supabase.from('leaderboard_participants')
+        .update({ individual_enabled: participationTarget.individual_enabled === false })
+        .eq('id', participationTarget.id).eq('leaderboard_id', leaderboardId)
+        .select('id, individual_enabled').single();
+      if (error) throw error;
+      setParticipants(prev => prev.map(p => p.id === data.id ? { ...p, individual_enabled: data.individual_enabled } : p));
+      setParticipationTarget(null);
+      toast.success(trs('Participación individual actualizada'));
+    } catch (err: any) {
+      toast.error(err.message?.includes('INDIVIDUAL_PRIZES_FROZEN')
+        ? trs('Reabre los premios individuales para cambiar la participación.')
+        : trs('No se pudo cambiar la participación individual'));
+    } finally { setSavingParticipation(false); }
+  };
+
+  const participationControl = (part: Participant) => isCreator && (
+    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0"
+      disabled={savingParticipation || prizes?.status === 'final'}
+      aria-label={`${trs(part.individual_enabled === false ? 'Incluir en individual' : 'Excluir de individual')}: ${part.display_name}`}
+      title={trs(prizes?.status === 'final' ? 'Reabre los premios individuales para cambiar la participación.' : part.individual_enabled === false ? 'Incluir en individual' : 'Excluir de individual')}
+      onClick={() => setParticipationTarget(part)}>
+      {part.individual_enabled === false ? <Plus className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5 text-muted-foreground" />}
+    </Button>
+  );
+  const excludedPlayers = () => {
+    const excluded = participants.filter(p => p.individual_enabled === false);
+    return excluded.length > 0 && <div className="mt-3 border-t pt-2 space-y-1">
+      {excluded.map(part => <div key={part.id} className="flex items-center gap-2 text-xs text-muted-foreground">
+        <span className="flex-1 min-w-0 truncate">{part.display_name}</span>
+        <span>{trs('Fuera de individual')}</span>{participationControl(part)}
+      </div>)}
+    </div>;
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-16">
@@ -524,6 +569,7 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
                     isLoggedInUser={part.profile_id === profile?.id}
                   />
                   <span className="font-semibold text-sm truncate">{part.display_name}</span>
+                  {participationControl(part)}
                 </div>
               </td>
               <td className="text-center text-xs text-muted-foreground py-1.5">
@@ -582,14 +628,14 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
             <thead>
               <tr className="text-xs border-b bg-muted/30">
                 <th className={cn(rowH, 'w-8 text-center font-medium text-muted-foreground px-1')}>#</th>
-                <th className={cn(rowH, 'w-[120px] text-left font-medium text-muted-foreground px-1')}>{trs("Jugador")}</th>
+                <th className={cn(rowH, 'w-[152px] text-left font-medium text-muted-foreground px-1')}>{trs("Jugador")}</th>
                 <th className={cn(rowH, 'w-16 text-center font-semibold text-foreground px-1 bg-primary/5')}>
                   {totalLabel}
                 </th>
               </tr>
             </thead>
             <tbody>
-              {accumulated.map((a, idx) => {
+              {individualAccumulated.map((a, idx) => {
                 const part = partMap.get(a.participantId);
                 if (!part) return null;
                 const total = getTotal(a);
@@ -604,7 +650,8 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
                           size="sm"
                           isLoggedInUser={part.profile_id === profile?.id}
                         />
-                        <span className="font-semibold text-xs truncate max-w-[80px]">{part.display_name}</span>
+                        <span className="font-semibold text-xs truncate min-w-0 flex-1">{part.display_name}</span>
+                        {participationControl(part)}
                       </div>
                     </td>
                     <td className={cn(rowH, 'text-center text-base px-1 bg-primary/5',
@@ -631,7 +678,7 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
               </tr>
             </thead>
             <tbody>
-              {accumulated.map(a => (
+              {individualAccumulated.map(a => (
                 <tr key={a.participantId} className="border-b">
                   {daysSorted.map(d => {
                     const { played, val } = getDayScore(a.participantId, d.day_number);
@@ -660,6 +707,20 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
 
   return (
     <div className="min-h-full bg-background">
+      <Dialog open={!!participationTarget} onOpenChange={open => { if (!open && !savingParticipation) setParticipationTarget(null); }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{trs(participationTarget?.individual_enabled === false ? 'Incluir en individual' : 'Excluir de individual')}</DialogTitle>
+            <DialogDescription>
+              {participationTarget?.display_name}. {trs('Solo cambia su participación y premios individuales. Sus equipos, scores y apuestas no cambian. Puedes volver a incluirlo con el mismo botón.')}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" disabled={savingParticipation} onClick={() => setParticipationTarget(null)}>{trs('Cancelar')}</Button>
+            <Button disabled={savingParticipation} onClick={changeParticipation}>{savingParticipation ? <Loader2 className="h-4 w-4 animate-spin" /> : trs('Confirmar')}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {/* Compact top bar: centered actions */}
       <div className="bg-card border-b px-2 py-0.5">
         <div className="flex items-center justify-center gap-2">
@@ -856,12 +917,14 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
                     onCreate={() => setCreateDay(d.day_number)}
                     onView={() => setViewDay(d.day_number)}
                   />
-                  {renderStandingsTable(sortDay(standingsByDay[d.day_number] || []))}
+                  {renderStandingsTable(sortDay(individualStandings(standingsByDay[d.day_number] || [], participants)))}
+                  {excludedPlayers()}
                 </TabsContent>
               ))}
 
               <TabsContent value="all" className="mt-2">
                 {renderAccumulated()}
+                {excludedPlayers()}
               </TabsContent>
 
               <TabsContent value="players" className="mt-2">
@@ -941,7 +1004,7 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
                   <PrizesPanel
                     leaderboardId={event.id}
                     isMultiDay
-                    participants={participants.map(p => ({
+                    participants={individualRoster.map(p => ({
                       id: p.id,
                       display_name: p.display_name,
                       initials: initialsMap.get(p.id) ?? p.initials,
@@ -1052,7 +1115,7 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
               isMultiDay
               scoringModes={event.scoring_modes || ['gross', 'net']}
               days={rules.days}
-              participants={participants.map(p => ({
+              participants={individualRoster.map(p => ({
                 id: p.id,
                 display_name: p.display_name,
                 initials: p.initials,
