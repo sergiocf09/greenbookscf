@@ -1,4 +1,10 @@
 {
+  "Editar jugador": "Edit player",
+  "Jugador actualizado": "Player updated",
+  "HCP del torneo": "Tournament HCP",
+  "No se pudo guardar el cambio": "The change could not be saved",
+  "Solo el creador o un administrador del torneo puede cambiar el HCP.": "Only the tournament creator or an administrator can change the HCP.",
+  "Este HCP se usa solo en el torneo. No cambia el hándicap personal ni las apuestas de la ronda.": "This HCP applies only to the tournament. It does not change personal handicap or round bets.",
   "Diferencias del registro": "Record discrepancies",
   "Saldo guardado": "Recorded balance",
   "Apuestas detalladas": "Itemized bets",

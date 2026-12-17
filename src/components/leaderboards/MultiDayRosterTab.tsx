@@ -33,7 +33,7 @@ interface Props {
   participants: RosterParticipant[];
   /** Initials already disambiguated by the parent, keyed by participant id. */
   initialsMap: Map<string, string>;
-  /** Only the tournament creator can edit; everyone else gets a read-only list. */
+  /** The tournament creator and co-administrators can edit; others are read-only. */
   canEdit: boolean;
   onChanged: () => void;
   /** Team competition (optional): present only when the tournament has teams enabled. */
@@ -92,7 +92,7 @@ export const MultiDayRosterTab: React.FC<Props> = ({
   };
 
   const handleSaveEdit = async () => {
-    if (!editing) return;
+    if (!editing || !canEdit) return;
     const name = cleanGuestName(editName);
     const hcp = Number(editHcp);
     if (!name) { toast.error(trs("Escribe el nombre")); return; }
@@ -100,7 +100,7 @@ export const MultiDayRosterTab: React.FC<Props> = ({
       toast.error(trs("El HCP debe estar entre 0 y 54"));
       return;
     }
-    const nameChanged = name !== (editing.guest_name ?? '');
+    const nameChanged = !editing.profile_id && name !== (editing.guest_name ?? '');
     if (nameChanged && participants.some(p =>
       !p.profile_id && p.id !== editing.id
       && normalizeGuestName(p.guest_name || p.display_name) === normalizeGuestName(name))) {
@@ -118,12 +118,16 @@ export const MultiDayRosterTab: React.FC<Props> = ({
 
     setSaving(true);
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('leaderboard_participants')
         .update(patch as any)
-        .eq('id', editing.id);
+        .eq('id', editing.id)
+        .eq('leaderboard_id', leaderboardId)
+        .select('id')
+        .single();
       if (error) throw error;
-      toast.success(trs("Invitado actualizado"));
+      if (!data) throw new Error(trs("No se pudo guardar el cambio"));
+      toast.success(trs("Jugador actualizado"));
       setEditing(null);
       onChanged();
     } catch (err: any) {
@@ -133,7 +137,7 @@ export const MultiDayRosterTab: React.FC<Props> = ({
       } else if (reason === 'duplicate') {
         toast.error(trs("Ya existe un invitado con ese nombre en este torneo"));
       } else if (reason === 'hcp_creator_only') {
-        toast.error(trs("Solo el creador del torneo puede cambiar el HCP de un invitado."));
+        toast.error(trs("Solo el creador o un administrador del torneo puede cambiar el HCP."));
       } else {
         toast.error(trs("Error: ") + err.message);
       }
@@ -251,15 +255,13 @@ export const MultiDayRosterTab: React.FC<Props> = ({
                 </div>
                 {canEdit && (
                   <div className="flex shrink-0">
-                    {isGuest && (
                       <Button
                         variant="ghost" size="icon" className="h-7 w-7"
                         onClick={() => openEdit(p)}
-                        aria-label={`${trs("Editar invitado")} ${p.display_name}`}
+                        aria-label={`${trs("Editar jugador")} ${p.display_name}`}
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
-                    )}
                     <Button
                       variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive"
                       onClick={() => setRemoving(p)}
@@ -309,18 +311,19 @@ export const MultiDayRosterTab: React.FC<Props> = ({
       <Dialog open={!!editing} onOpenChange={(v) => { if (!v) setEditing(null); }}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>{trs("Editar invitado")}</DialogTitle>
+            <DialogTitle>{trs("Editar jugador")}</DialogTitle>
             <DialogDescription className="text-xs">
-              {trs("El nombre ya no se puede cambiar cuando el invitado juega en una ronda vinculada.")}
+              {trs("Este HCP se usa solo en el torneo. No cambia el hándicap personal ni las apuestas de la ronda.")}
+              {editing && !editing.profile_id && <span className="block mt-1">{trs("El nombre ya no se puede cambiar cuando el invitado juega en una ronda vinculada.")}</span>}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <div>
+            {editing && !editing.profile_id && <div>
               <Label htmlFor="roster-edit-name" className="text-xs">{trs("Nombre")}</Label>
               <Input id="roster-edit-name" value={editName} onChange={e => setEditName(e.target.value)} className="h-9" />
-            </div>
+            </div>}
             <div>
-              <Label htmlFor="roster-edit-hcp" className="text-xs">{trs("HCP declarado")}</Label>
+              <Label htmlFor="roster-edit-hcp" className="text-xs">{trs("HCP del torneo")}</Label>
               <Input
                 id="roster-edit-hcp" type="number" inputMode="decimal" min={MIN_GUEST_HCP} max={MAX_GUEST_HCP}
                 value={editHcp} onChange={e => setEditHcp(e.target.value)} className="h-9 w-24"
