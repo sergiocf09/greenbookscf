@@ -5,3 +5,5 @@
 - Multi-day teams reuse `cup_teams` + `leaderboard_participants.cup_team_id` scoped by leaderboard id and are written only through the `set_leaderboard_teams` RPC (a trigger rejects direct multi-day assignments), so Teams Cup queries and its direct team edits keep working unchanged.
 
 - Team prizes of a multi-day tournament live in their own `leaderboard_team_prizes` row (hook `useLeaderboardTeamPrizes`, same state shape as individual prizes) and reuse `PrizesPanel`/`PrizeSetupDialog` through the `team`/`teamMode` props with `teamCandidates` feeding `computePrizePayouts`, so `leaderboard_prizes`, its one-row-per-tournament readers and the individual flow never change.
+
+- Tournament (multi_day) management rights are creator OR a row in `leaderboard_admins` (SQL `is_leaderboard_manager`, client `canManageLeaderboard`); only the creator deletes the tournament or edits that list, and neither has to be a participant, so every new creator-only check must use the manager helper instead of comparing `created_by`.
