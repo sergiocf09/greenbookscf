@@ -1,4 +1,5 @@
 import { trs } from '@/i18n/tr';
+import { fetchLeaderboardParticipantProfiles } from '@/lib/leaderboardParticipantProfiles';
 import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -229,17 +230,7 @@ export function useLeaderboardDetail(leaderboardId: string | null) {
 
       const partData = partRes.data || [];
 
-      const profileIds = partData.filter(p => p.profile_id).map(p => p.profile_id!);
-      let profileMap: Record<string, { display_name: string; initials: string; avatar_color: string }> = {};
-      if (profileIds.length > 0) {
-        const { data: profiles } = await supabase
-          .from('profiles')
-          .select('id, display_name, initials, avatar_color')
-          .in('id', profileIds);
-        if (profiles) {
-          profileMap = Object.fromEntries(profiles.map(p => [p.id, p]));
-        }
-      }
+      const profileMap = await fetchLeaderboardParticipantProfiles(leaderboardId);
 
       const enrichedParticipants: LeaderboardParticipant[] = partData.map(p => {
         const prof = p.profile_id ? profileMap[p.profile_id] : null;

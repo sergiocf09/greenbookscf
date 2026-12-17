@@ -68,3 +68,10 @@ describe('Tournament roster handicap edits', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });
+it('labels a reused ghost profile as Invitado, not Registrado', () => {
+  open({ ...registered, display_name: 'El Capi', is_guest: true }, false);
+  const row = screen.getByTestId('roster-row');
+  expect(row).toHaveTextContent('El Capi');
+  expect(row).toHaveTextContent('Invitado');
+  expect(row).not.toHaveTextContent('Registrado');
+});

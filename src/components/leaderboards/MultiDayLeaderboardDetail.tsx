@@ -1,4 +1,5 @@
 import { trs } from '@/i18n/tr';
+import { fetchLeaderboardParticipantProfiles } from '@/lib/leaderboardParticipantProfiles';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -56,6 +57,7 @@ import { parseLocalDate } from '@/lib/dateUtils';
 type SortMode = 'gross' | 'net' | 'stableford';
 
 interface Participant {
+  is_guest?: boolean;
   id: string;
   profile_id: string | null;
   guest_name: string | null;
@@ -172,20 +174,14 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
       const daysList = Array.isArray(fetchedRules.days) ? fetchedRules.days : [];
 
       const partData = partRes.data || [];
-      const profileIds = partData.filter(p => p.profile_id).map(p => p.profile_id!);
-      let profileMap: Record<string, any> = {};
-      if (profileIds.length > 0) {
-        const { data } = await supabase
-          .from('profiles')
-          .select('id, display_name, initials, avatar_color')
-          .in('id', profileIds);
-        if (data) profileMap = Object.fromEntries(data.map(p => [p.id, p]));
-      }
+      const profileMap = await fetchLeaderboardParticipantProfiles(leaderboardId);
+
       const enriched: Participant[] = partData.map(p => {
         const prof = p.profile_id ? profileMap[p.profile_id] : null;
         return {
           id: p.id,
           profile_id: p.profile_id,
+          is_guest: !p.profile_id || prof?.is_ghost === true,
           guest_name: p.guest_name,
           guest_initials: p.guest_initials,
           guest_color: p.guest_color,

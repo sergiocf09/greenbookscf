@@ -3220,6 +3220,16 @@ export type Database = {
           strokes: number
         }[]
       }
+      get_leaderboard_participant_profiles: {
+        Args: { p_leaderboard_id: string }
+        Returns: {
+          avatar_color: string
+          display_name: string
+          id: string
+          initials: string
+          is_ghost: boolean
+        }[]
+      }
       get_league_accumulated_standings: {
         Args: { p_leaderboard_id: string }
         Returns: {

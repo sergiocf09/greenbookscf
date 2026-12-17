@@ -18,6 +18,7 @@ import {
 } from '@/lib/rosterNames';
 
 export interface RosterParticipant {
+  is_guest?: boolean;
   id: string;
   profile_id: string | null;
   guest_name: string | null;
@@ -58,7 +59,7 @@ export const MultiDayRosterTab: React.FC<Props> = ({
     () => [...participants].sort((a, b) => a.display_name.localeCompare(b.display_name, 'es')),
     [participants],
   );
-  const guests = participants.filter(p => !p.profile_id);
+  const guests = participants.filter(p => !p.profile_id || p.is_guest);
   const guestNames = useMemo(
     () => guests.map(p => p.guest_name || p.display_name),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -226,7 +227,7 @@ export const MultiDayRosterTab: React.FC<Props> = ({
       ) : (
         <ul className="rounded-md border divide-y">
           {sorted.map(p => {
-            const isGuest = !p.profile_id;
+            const isGuest = !p.profile_id || p.is_guest;
             return (
               <li key={p.id} className="flex items-center gap-2 px-2 py-1.5 min-w-0" data-testid="roster-row">
                 <PlayerAvatar
