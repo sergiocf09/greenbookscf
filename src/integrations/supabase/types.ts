@@ -2941,6 +2941,14 @@ export type Database = {
         Args: { p_leaderboard_id: string; p_round_id: string }
         Returns: undefined
       }
+      _round_tournament_manager_profile: {
+        Args: { p_profile_id: string; p_round_id: string }
+        Returns: boolean
+      }
+      _sync_tournament_round_admins: {
+        Args: { p_round_id: string }
+        Returns: undefined
+      }
       accept_cross_bet_invitation: {
         Args: { p_invitation_id: string }
         Returns: string
@@ -3616,6 +3624,10 @@ export type Database = {
       is_round_participant: { Args: { p_round_id: string }; Returns: boolean }
       is_round_participant_by_profile: {
         Args: { p_profile_id: string; p_round_id: string }
+        Returns: boolean
+      }
+      is_round_tournament_manager: {
+        Args: { p_round_id: string }
         Returns: boolean
       }
       join_leaderboard_by_code: {

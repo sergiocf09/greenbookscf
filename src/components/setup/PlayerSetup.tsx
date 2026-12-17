@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { initialsFromPlayerName, validatePlayerName, formatPlayerName, disambiguateInitials } from '@/lib/playerInput';
 import { toast } from 'sonner';
 import { USGAHandicapDialog } from './USGAHandicapDialog';
+import { useIsRoundTournamentManager } from '@/hooks/useIsRoundTournamentManager';
 import { useAuth } from '@/contexts/AuthContext';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { supabase } from '@/integrations/supabase/client';
@@ -70,6 +71,7 @@ export const PlayerSetup: React.FC<PlayerSetupProps> = ({
 }) => {
   const { t } = useTranslation();
   const { profile } = useAuth();
+  const isTournamentManager = useIsRoundTournamentManager(roundId);
   const [newPlayerName, setNewPlayerName] = useState('');
   const [activeGroupId, setActiveGroupId] = useState<string | null>(groups[0]?.id || null);
   const [bulkCalculating, setBulkCalculating] = useState(false);
@@ -532,7 +534,7 @@ export const PlayerSetup: React.FC<PlayerSetupProps> = ({
               </div>
 
               {/* Co-admin micro toggle pinned to the right edge — only visible to organizer */}
-              {profile && organizerProfileId === profile.id
+              {profile && (organizerProfileId === profile.id || isTournamentManager)
                 && !isPlayerOrganizer(player)
                 && player.profileId && (
                 <button

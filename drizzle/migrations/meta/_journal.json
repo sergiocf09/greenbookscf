@@ -372,6 +372,13 @@
       "when": 1797487850151,
       "tag": "0052_leaderboard_participant_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1797491321638,
+      "tag": "0053_tournament_managers_round_admin",
+      "breakpoints": true
     }
   ]
 }
