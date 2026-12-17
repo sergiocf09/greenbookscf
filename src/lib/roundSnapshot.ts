@@ -344,7 +344,9 @@ export function generateRoundSnapshot(
     const winner = players.find(p => p.id === summary.playerId || (p.profileId && p.profileId === summary.playerId));
     const loser = players.find(p => p.id === summary.vsPlayer || (p.profileId && p.profileId === summary.vsPlayer));
     
-    if (winner && loser) {
+    // A player never owes money to himself (e.g. the same player set on both
+    // teams of a team bet): such a movement is void and is never recorded.
+    if (winner && loser && winner.id !== loser.id) {
       ledger.push({
         fromPlayerId: loser.id,
         fromPlayerName: loser.name,
@@ -570,6 +572,8 @@ export function snapshotLedgerToBetSummaries(ledger: SnapshotLedgerEntry[]): imp
 
   for (const entry of ledger) {
     if (entry.amount <= 0) continue;
+    // Older snapshots may hold a void movement of a player against himself.
+    if (entry.fromPlayerId === entry.toPlayerId) continue;
 
     // Winner (toPlayer) gets positive
     summaries.push({
