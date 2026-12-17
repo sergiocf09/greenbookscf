@@ -31,7 +31,7 @@ beforeEach(() => { vi.clearAllMocks(); createEvent.mockResolvedValue({ id: 'new-
 function openTournament() {
   render(<LeaderboardsInlineView onNavigateToDetail={vi.fn()} />);
   fireEvent.click(screen.getByRole('button', { name: 'Crear Leaderboard' }));
-  fireEvent.click(screen.getByRole('button', { name: /Torneo \(1 o más días\)/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Torneo Jugadores, equipos, grupos de juego y premios' }));
   fireEvent.change(screen.getByPlaceholderText('Ej: Copa de Verano'), { target: { value: 'Un día' } });
 }
 

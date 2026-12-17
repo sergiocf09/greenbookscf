@@ -222,7 +222,7 @@ export const LeaderboardsInlineView: React.FC<LeaderboardsInlineViewProps> = ({
                   <div className="flex items-center gap-3">
                     <CalendarDays className="h-5 w-5 text-primary" />
                     <div>
-                      <div className="font-medium text-foreground">{trs("Torneo (1 o más días)")}</div>
+                      <div className="font-medium text-foreground">{trs("Torneo")}</div>
                       <div className="text-sm text-muted-foreground">
                         {trs("Jugadores, equipos, grupos de juego y premios")}
                       </div>
