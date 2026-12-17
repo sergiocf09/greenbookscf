@@ -379,6 +379,13 @@
       "when": 1797491321638,
       "tag": "0053_tournament_managers_round_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797491698718,
+      "tag": "0054_non_playing_organizer_round_access",
+      "breakpoints": true
     }
   ]
 }

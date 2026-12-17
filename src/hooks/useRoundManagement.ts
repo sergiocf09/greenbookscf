@@ -10,7 +10,7 @@ import { Constants } from '@/integrations/supabase/types';
 import { toast } from 'sonner';
 import { defaultBetConfig } from '@/components/setup/BetSetup';
 import { restoreMarkerStateFromRows } from '@/lib/markerPersistence';
-import { pickAutoRestoreRoundId } from '@/lib/autoRestoreRound';
+import { mergeManagedRoundIds, pickAutoRestoreRoundId } from '@/lib/autoRestoreRound';
 import { devError, devLog, devWarn } from '@/lib/logger';
 import { initialsFromPlayerName, validatePlayerName, formatPlayerName } from '@/lib/playerInput';
 import { generateRoundSnapshot } from '@/lib/roundSnapshot';
@@ -307,13 +307,22 @@ export const useRoundManagement = ({
           .eq('is_cross_only', false)
           .order('joined_at', { ascending: false });
 
-        if (rpError || !roundPlayers?.length) {
+        // Rounds I organize without playing in them (e.g. tournament rounds built
+        // for others): they must stay reachable to capture scores and close them.
+        const { data: organizedRows } = await supabase
+          .from('rounds')
+          .select('id')
+          .eq('organizer_id', profile.id)
+          .in('status', ['setup', 'in_progress']);
+
+        const playedRoundIds = [...new Set((roundPlayers ?? []).map(rp => rp.round_id))];
+        const roundIds = mergeManagedRoundIds(playedRoundIds, (organizedRows ?? []).map((r: any) => r.id));
+
+        if (!roundIds.length) {
           setIsRestoring(false);
           hasRestoredRef.current = true;
           return;
         }
-
-        const roundIds = [...new Set(roundPlayers.map(rp => rp.round_id))];
         const { data: rounds, error: roundsError } = await supabase
           .from('rounds')
           .select('id, status, date, course_id, tee_color, starting_hole, updated_at, organizer_id, golf_courses(name)')
@@ -338,6 +347,10 @@ export const useRoundManagement = ({
           startingHole: (r.starting_hole === 10 ? 10 : 1) as 1 | 10,
           isOrganizer: r.organizer_id === profile.id,
         }));
+
+        // Rounds I play in come first, so a round I only manage never displaces my own card.
+        const playedSet = new Set(playedRoundIds);
+        mappedPending.sort((x, y) => Number(playedSet.has(y.roundId)) - Number(playedSet.has(x.roundId)));
 
         setPendingRounds(mappedPending);
         setPendingRound(mappedPending[0] ?? null);

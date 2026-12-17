@@ -1,0 +1,9 @@
+-- Integration check for migration 0054 (round organizer who does not play).
+-- Run with the SQL write tool as a DO block that builds a round whose organizer has no
+-- round_players row, switches to the `authenticated` role with the organizer's JWT claims and
+-- verifies: rounds/round_players/profiles visible, hole_scores + hole_markers insert and read,
+-- merge_round_bet_config, get_cross_bets_for_round and begin_round_close_attempt succeed;
+-- then, as an unrelated user, round_players are hidden and merge_round_bet_config is rejected.
+-- It must end with RAISE EXCEPTION so nothing persists. Expected message:
+--   ROLLBACK_OK sees_round=1 players=2 names=2 | score=1 marker=1 | bets=true | cross=0
+--   | close=started | outsider_players=0 outsider_bets=Only round participants can update bet config

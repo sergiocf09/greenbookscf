@@ -30,3 +30,19 @@ export function pickAutoRestoreRoundId(
     pending.find(r => !isExcluded(r.roundId) && isRecentEnoughToAutoRestore(r.date, now))?.roundId ?? null
   );
 }
+
+/**
+ * Pending-round ids for a user: the rounds they play in first (original order),
+ * then the rounds they organize without playing in (tournament rounds built for
+ * others), without duplicates.
+ */
+export function mergeManagedRoundIds(playedRoundIds: string[], organizedRoundIds: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const id of [...playedRoundIds, ...organizedRoundIds]) {
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}

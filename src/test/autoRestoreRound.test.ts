@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isRecentEnoughToAutoRestore, pickAutoRestoreRoundId } from '@/lib/autoRestoreRound';
+import { isRecentEnoughToAutoRestore, mergeManagedRoundIds, pickAutoRestoreRoundId } from '@/lib/autoRestoreRound';
 
 const now = new Date(2026, 10, 16, 12, 0); // Nov 16 2026, local noon
 
@@ -39,5 +39,14 @@ describe('auto-restore of pending rounds', () => {
   it('still respects rounds the player exited', () => {
     const pending = [{ roundId: 'today', date: new Date(2026, 10, 16) }];
     expect(pickAutoRestoreRoundId(pending, id => id === 'today', now)).toBeNull();
+  });
+});
+
+describe('mergeManagedRoundIds', () => {
+  it('includes rounds the user organizes without playing in them', () => {
+    expect(mergeManagedRoundIds([], ['tournament'])).toEqual(['tournament']);
+  });
+  it('keeps played rounds first and never duplicates a round that is both', () => {
+    expect(mergeManagedRoundIds(['mine', 'both'], ['both', 'managed'])).toEqual(['mine', 'both', 'managed']);
   });
 });
