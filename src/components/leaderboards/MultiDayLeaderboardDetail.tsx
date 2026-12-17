@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
-import { ArrowLeft, Loader2, Trophy, Share2, Users, Copy, Hash, RefreshCw, Calendar, Settings, Pencil, Trash2, CheckCircle, Link2Off, Link, Award } from 'lucide-react';
+import { ArrowLeft, Loader2, Trophy, Share2, Users, Copy, Hash, RefreshCw, Calendar, Settings, Pencil, Trash2, CheckCircle, Link2Off, Link, Award, ShieldCheck } from 'lucide-react';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
@@ -14,6 +14,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { EditMultiDayConfigDialog } from './EditMultiDayConfigDialog';
+import { TournamentAdminsDialog } from './TournamentAdminsDialog';
+import { useLeaderboardAdmins, canManageLeaderboard } from '@/hooks/useLeaderboardAdmins';
 import { MultiDayRosterTab } from './MultiDayRosterTab';
 import { MultiDayTeamsTab } from './MultiDayTeamsTab';
 import { DayRoundStatus, DayRoundGroupsDialog, parseDayRounds, type DayRoundInfo } from './MultiDayDayRounds';
@@ -128,7 +130,11 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
 
   const todayStr = format(new Date(), 'yyyy-MM-dd');
   const teamConfig = useMemo(() => resolveTeamConfig(event?.rules_json), [event]);
-  const isCreator = event?.created_by === profile?.id;
+  // The creator and the administrators they name manage the tournament; neither has to play in it.
+  const isOwner = !!profile?.id && event?.created_by === profile.id;
+  const { admins } = useLeaderboardAdmins(leaderboardId);
+  const isCreator = canManageLeaderboard(profile?.id, event?.created_by, admins.map(x => x.profileId));
+  const [showAdmins, setShowAdmins] = useState(false);
 
   const rules = useMemo<MultiDayRulesJson>(() => {
     const r = (event?.rules_json ?? {}) as MultiDayRulesJson;
@@ -722,6 +728,9 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
                 <DropdownMenuItem onClick={() => { fetchLinkedRounds(); setShowLinkedRounds(true); }}>
                   <Link2Off className="h-4 w-4 mr-2" />{' '}{trs("Gestionar rondas vinculadas")}
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setShowAdmins(true)}>
+                  <ShieldCheck className="h-4 w-4 mr-2" />{' '}{trs("Administradores")}
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 {event.status === 'active' ? (
                   <DropdownMenuItem onClick={() => { setCloseText(''); setShowClose(true); }}>
@@ -732,13 +741,17 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
                     <RefreshCw className="h-4 w-4 mr-2" />{' '}{trs("Reactivar competencia")}
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
-                  onClick={() => { setDeleteText(''); setShowDelete(true); }}
-                >
-                  <Trash2 className="h-4 w-4 mr-2" />{' '}{trs("Eliminar leaderboard")}
-                </DropdownMenuItem>
+                {isOwner && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onClick={() => { setDeleteText(''); setShowDelete(true); }}
+                    >
+                      <Trash2 className="h-4 w-4 mr-2" />{' '}{trs("Eliminar leaderboard")}
+                    </DropdownMenuItem>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -970,6 +983,13 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
 
       {isCreator && (
         <>
+          <TournamentAdminsDialog
+            open={showAdmins}
+            onOpenChange={setShowAdmins}
+            leaderboardId={event.id}
+            creatorId={event.created_by}
+            canEdit={isOwner}
+          />
           <EditMultiDayConfigDialog
             open={showEditConfig}
             onOpenChange={setShowEditConfig}

@@ -1013,6 +1013,50 @@ export type Database = {
           },
         ]
       }
+      leaderboard_admins: {
+        Row: {
+          added_by: string
+          created_at: string
+          leaderboard_id: string
+          profile_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_by: string
+          created_at?: string
+          leaderboard_id: string
+          profile_id: string
+        }
+        Update: {
+          added_by?: string
+          created_at?: string
+          leaderboard_id?: string
+          profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leaderboard_admins_added_by_fkey"
+            columns: ["added_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leaderboard_admins_leaderboard_id_fkey"
+            columns: ["leaderboard_id"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leaderboard_admins_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       leaderboard_audit_log: {
         Row: {
           action: string
@@ -3536,6 +3580,14 @@ export type Database = {
       }
       get_round_invite_info: { Args: { p_round_id: string }; Returns: Json }
       is_group_admin: { Args: { p_group_id: string }; Returns: boolean }
+      is_leaderboard_admin: {
+        Args: { _leaderboard_id: string }
+        Returns: boolean
+      }
+      is_leaderboard_manager: {
+        Args: { _leaderboard_id: string }
+        Returns: boolean
+      }
       is_linked_round_organizer: {
         Args: { _leaderboard_id: string }
         Returns: boolean

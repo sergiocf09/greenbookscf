@@ -358,6 +358,13 @@
       "when": 1797465926028,
       "tag": "0050_leaderboard_team_prizes_single_select_policy",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797473682242,
+      "tag": "0051_leaderboard_admins",
+      "breakpoints": true
     }
   ]
 }

@@ -2436,5 +2436,18 @@
   "Agrega al menos 1 día con fecha": "Add at least 1 day with a date",
   "Verifica nombre, modalidades y al menos 1 día con fecha": "Check name, formats and at least 1 day with a date",
   "Editar configuración (Torneo)": "Edit settings (Tournament)",
-  "Eliminar día": "Remove day"
+  "Eliminar día": "Remove day",
+  "Administradores": "Administrators",
+  "Administrador": "Administrator",
+  "Creador": "Creator",
+  "Administradores del torneo": "Tournament administrators",
+  "Pueden coordinar el torneo igual que el creador, aunque no jueguen. Solo el creador puede eliminarlo o cambiar esta lista.": "They can run the tournament just like the creator, even if they don't play. Only the creator can delete it or change this list.",
+  "Aún no hay administradores adicionales.": "No additional administrators yet.",
+  "Quitar administrador": "Remove administrator",
+  "Agregar administrador": "Add administrator",
+  "Tus amigos aparecen aquí; busca por nombre para encontrar a alguien más.": "Your friends appear here; search by name to find someone else.",
+  "ya es administrador del torneo": "is now a tournament administrator",
+  "No se pudo agregar al administrador": "Could not add the administrator",
+  "Administrador retirado": "Administrator removed",
+  "No se pudo retirar al administrador": "Could not remove the administrator"
 }

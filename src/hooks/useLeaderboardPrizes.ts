@@ -1,3 +1,4 @@
+import { useLeaderboardAdmins } from '@/hooks/useLeaderboardAdmins';
 import { useCallback } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -80,7 +81,9 @@ export function useLeaderboardPrizes(leaderboardId: string | null) {
     },
   });
 
-  const isCreator = !!profile?.id && creatorQuery.data === profile.id;
+  // Tournament administrators manage prizes exactly like the creator.
+  const { isAdmin } = useLeaderboardAdmins(leaderboardId);
+  const isCreator = !!profile?.id && (creatorQuery.data === profile.id || isAdmin);
 
   const saveMutation = useMutation({
     mutationFn: async ({ config, awards }: { config: PrizeConfig; awards: SpecialAward[] }) => {
