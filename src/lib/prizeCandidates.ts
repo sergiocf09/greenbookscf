@@ -89,14 +89,16 @@ export function withoutStaleWinners<T extends { winnerParticipantId?: string | n
  * Teams of a multi-day tournament as prize candidates (participantId = team id).
  * Reads the rows buildTeamStandings already produced: nothing is recomputed per player.
  * Strict: only complete teams (every member with the expected holes on every configured day).
- * Projection: any team with holes played, used to count the teams still in play.
+ * Projection: any team with confirmed holes, for the provisional live payouts; with `teamSize`
+ * a team short of players is left out, because its summed score would look better than it is.
  */
 export function teamCandidates(params: {
   rows: TeamStandingRow[];
   aggregation: 'sum' | 'best_n';
   projection?: boolean;
+  teamSize?: number;
 }): PrizeCandidate[] {
-  const { rows, aggregation, projection = false } = params;
+  const { rows, aggregation, projection = false, teamSize } = params;
   const bestN = aggregation === 'best_n';
   return (rows || []).map(row => {
     const acc = row.accumulated;
@@ -105,7 +107,9 @@ export function teamCandidates(params: {
     }
     return {
       participantId: row.teamId,
-      completed: projection ? row.maxHoles > 0 : row.complete,
+      completed: projection
+        ? row.maxHoles > 0 && (teamSize == null || row.members.length === teamSize)
+        : row.complete,
       metrics: bestN
         ? { gross: acc.bestNGross ?? 0, net: acc.bestNNetVsPar ?? 0, stableford: acc.bestNStableford ?? 0 }
         : { gross: acc.totalGrossVsPar, net: acc.totalNetVsPar, stableford: acc.totalStableford },

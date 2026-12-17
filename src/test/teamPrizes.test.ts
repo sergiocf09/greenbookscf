@@ -86,6 +86,20 @@ describe('teamCandidates', () => {
     expect(c.T2.completed).toBe(true);
     expect(c.T3.completed).toBe(false);
   });
+
+  it('live payouts rank teams with confirmed holes before they finish, and skip a team short of players', () => {
+    // Every team is 9 holes in: nobody is complete, but the provisional view already pays.
+    const day = dayOf({ T1: [5, 1, 30], T2: [0, -5, 40], T3: [10, 4, 25] }, { f: 9, a: 9, g: 9 }).filter(s => s.participantId !== 'i');
+    const rows = rowsFor({ 1: day });
+    expect(teamCandidates({ rows, aggregation: 'sum' }).every(c => !c.completed)).toBe(true);
+    const live = computePrizePayouts({
+      config: cfg([pool({ id: 'net', tiers: [{ place: 1, amount: 600 }, { place: 2, amount: 300 }] })]), awards: [],
+      candidates: teamCandidates({ rows, aggregation: 'sum', projection: true, teamSize: 3 }),
+    });
+    expect(live.pools[0].rows.map(r => [r.participantId, r.amount])).toEqual([['T2', 600], ['T1', 300]]);
+    // Teams of 3 in a tournament set to 4 per team are short of players: no provisional payout.
+    expect(teamCandidates({ rows, aggregation: 'sum', projection: true, teamSize: 4 }).some(c => c.completed)).toBe(false);
+  });
 });
 
 describe('team payouts with the existing prize engine', () => {

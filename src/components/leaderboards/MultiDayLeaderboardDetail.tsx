@@ -441,8 +441,8 @@ export const MultiDayLeaderboardDetail: React.FC<Props> = ({ leaderboardId, onBa
     [teamRows, rules.aggregation],
   );
   const teamPrizeCandidatesProjection = useMemo(
-    () => teamCandidates({ rows: teamRows, aggregation: rules.aggregation, projection: true }),
-    [teamRows, rules.aggregation],
+    () => teamCandidates({ rows: teamRows, aggregation: rules.aggregation, projection: true, teamSize: teamConfig.team_size }),
+    [teamRows, rules.aggregation, teamConfig.team_size],
   );
   const teamPrizeStats = useMemo(() => teamResultStats(teamRows, rules.aggregation), [teamRows, rules.aggregation]);
   const teamPrizeEntries = useMemo(

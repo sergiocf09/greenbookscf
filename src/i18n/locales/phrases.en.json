@@ -533,7 +533,7 @@
   "Eliminar Ronda": "Delete Round",
   "Eliminar competencia": "Delete Competition",
   "Eliminar definitivamente": "Delete permanently",
-  "Eliminar día": "Delete Day",
+  "Eliminar día": "Remove day",
   "Eliminar foursome (vacío)": "Delete Foursome (empty)",
   "Eliminar leaderboard": "Delete Leaderboard",
   "Eliminar match": "Delete Match",
@@ -2436,7 +2436,6 @@
   "Agrega al menos 1 día con fecha": "Add at least 1 day with a date",
   "Verifica nombre, modalidades y al menos 1 día con fecha": "Check name, formats and at least 1 day with a date",
   "Editar configuración (Torneo)": "Edit settings (Tournament)",
-  "Eliminar día": "Remove day",
   "Administradores": "Administrators",
   "Administrador": "Administrator",
   "Creador": "Creator",
@@ -2449,5 +2448,10 @@
   "ya es administrador del torneo": "is now a tournament administrator",
   "No se pudo agregar al administrador": "Could not add the administrator",
   "Administrador retirado": "Administrator removed",
-  "No se pudo retirar al administrador": "Could not remove the administrator"
+  "No se pudo retirar al administrador": "Could not remove the administrator",
+  "Provisional con los hoyos confirmados. Al congelar solo cobran los equipos completos.": "Provisional with the confirmed holes. When frozen, only complete teams are paid.",
+  "Aún sin resultado": "No result yet",
+  "Un equipo aparece en el reparto cuando tiene todos sus integrantes y hoyos confirmados.": "A team shows in the payouts once it has all its members and confirmed holes.",
+  "1 equipo aún no completa sus hoyos; al congelar solo cobran los completos.": "1 team hasn't finished its holes; when frozen, only complete teams are paid.",
+  "equipos aún no completan sus hoyos; al congelar solo cobran los completos.": "teams haven't finished their holes; when frozen, only complete teams are paid."
 }

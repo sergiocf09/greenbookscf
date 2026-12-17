@@ -127,10 +127,9 @@ export const PrizesPanel: React.FC<Props> = ({
   // Live/draft view: provisional ranking with every confirmed hole so far, so players
   // can follow who is winning each prize during the round. Never frozen.
   const provisionalResult = useMemo<PayoutResult>(
-    // Teams: a team short of players or holes would look better than it is, so even the live view
-    // pays only complete teams.
-    () => (config ? computePrizePayouts({ config, awards: liveAwards, candidates: team ? candidates : candidatesProjection }) : EMPTY_RESULT),
-    [config, liveAwards, candidatesProjection, candidates, team],
+    // Teams follow the same rule: every team with its full roster and confirmed holes is ranked.
+    () => (config ? computePrizePayouts({ config, awards: liveAwards, candidates: candidatesProjection }) : EMPTY_RESULT),
+    [config, liveAwards, candidatesProjection],
   );
   const exactResult: PayoutResult = isFinal
     ? (snapshot ? { ...EMPTY_RESULT, ...snapshot } : EMPTY_RESULT)
@@ -154,10 +153,10 @@ export const PrizesPanel: React.FC<Props> = ({
 
   const membersOf = (pid: string): string[] =>
     snapshot?.participants?.[pid]?.members ?? team?.membersByTeam[pid] ?? [];
-  /** Teams that cannot be paid: still in play (live) or incomplete when the prizes were frozen. */
+  /** Teams left out: no provisional result yet (live) or incomplete when the prizes were frozen. */
   const ineligibleTeams: string[] = !team ? [] : isFinal
     ? Object.entries(snapshot?.participants ?? {}).filter(([, v]) => v.eligible === false).map(([id]) => id)
-    : candidates.filter(c => !c.completed).map(c => c.participantId);
+    : candidatesProjection.filter(c => !c.completed).map(c => c.participantId);
 
   const poolsList = useMemo(() => {
     const catName = (id: string | null | undefined) =>
@@ -357,7 +356,7 @@ export const PrizesPanel: React.FC<Props> = ({
             ? trs('Los participantes no ven estos premios hasta que los publiques.')
             : status === 'live'
               ? (team
-                ? trs('Solo cobran los equipos completos: todos sus integrantes con todos los hoyos de todos los días.')
+                ? trs('Provisional con los hoyos confirmados. Al congelar solo cobran los equipos completos.')
                 : trs('Provisional con los hoyos confirmados. Al congelar solo cuentan quienes completen sus 18 hoyos.'))
               : trs('Los premios quedaron congelados y ya no cambian con los scores.')}
         </p>
@@ -608,7 +607,7 @@ export const PrizesPanel: React.FC<Props> = ({
         {team && ineligibleTeams.length > 0 && (
           <section className="space-y-1 rounded-md border border-dashed p-2.5">
             <h3 className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-              {trs('En juego · no elegible')}
+              {isFinal ? trs('En juego · no elegible') : trs('Aún sin resultado')}
             </h3>
             <ul className="space-y-1">
               {ineligibleTeams.map(id => {
@@ -627,7 +626,9 @@ export const PrizesPanel: React.FC<Props> = ({
               })}
             </ul>
             <p className="text-[11px] text-muted-foreground leading-snug">
-              {trs('Un equipo cobra solo cuando todos sus integrantes completan todos los hoyos de todos los días.')}
+              {isFinal
+                ? trs('Un equipo cobra solo cuando todos sus integrantes completan todos los hoyos de todos los días.')
+                : trs('Un equipo aparece en el reparto cuando tiene todos sus integrantes y hoyos confirmados.')}
             </p>
           </section>
         )}
@@ -644,6 +645,13 @@ export const PrizesPanel: React.FC<Props> = ({
               {incompleteCount === 1
                 ? trs('1 jugador aún no completa sus hoyos y no cobra todavía.')
                 : `${incompleteCount} ${trs('jugadores aún no completan sus hoyos y no cobran todavía.')}`}
+            </Notice>
+          )}
+          {team && !isFinal && incompleteCount > 0 && (
+            <Notice>
+              {incompleteCount === 1
+                ? trs('1 equipo aún no completa sus hoyos; al congelar solo cobran los completos.')
+                : `${incompleteCount} ${trs('equipos aún no completan sus hoyos; al congelar solo cobran los completos.')}`}
             </Notice>
           )}
           {isCreator && !isFinal && (config?.categories.length ?? 0) > 0 && poolsList.some(p => !p.categoryId) && (
