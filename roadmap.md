@@ -78,3 +78,7 @@
 ## Multi-day team prizes (phase 4 of 4)
 - [x] Migrations 0049/0050 (leaderboard_team_prizes with mirrored access rules), team prizes hook, teamCandidates adapter, Individual | Por equipos selector, team rows with members and per-player reference, freeze snapshot with members, complementary header chip. Temp data removed.
 - [ ] Not built by owner's decision: team prizes in Historical Balances / personal stats.
+
+## Tournaments of one or more days
+- [x] Creation starts with one dated day and allows adding/removing extra days; creation and editing accept one day using the existing multi_day roster/teams/rounds/prizes flow. Creation and editing dialogs have a dynamic-height scroll limit. Standard leaderboard flow, standings, prizes engine, Index.tsx and real rows untouched.
+- [x] Four form tests cover one-day creation with teams of three, rejection without a date, removal down to one day, and single-day editing. Signed-in 360x611 browser confirms the expanded teams/Stableford form scrolls to the enabled Create tournament action and day add/remove works. Browser did not save any tournament or change real data; desktop and English visual checks not exercised.

@@ -117,8 +117,8 @@ export const EditMultiDayConfigDialog: React.FC<Props> = ({ open, onOpenChange, 
   }, [sortedDays, linkedDates]);
 
   const handleSave = async () => {
-    if (!name.trim() || modes.length === 0 || sortedDays.length < 2) {
-      toast.error(trs("Verifica nombre, modalidades y al menos 2 días con fecha"));
+    if (!name.trim() || modes.length === 0 || sortedDays.length < 1) {
+      toast.error(trs("Verifica nombre, modalidades y al menos 1 día con fecha"));
       return;
     }
     setSaving(true);
@@ -165,9 +165,9 @@ export const EditMultiDayConfigDialog: React.FC<Props> = ({ open, onOpenChange, 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-w-sm max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{trs("Editar configuración (Multi-día)")}</DialogTitle>
+          <DialogTitle>{trs("Editar configuración (Torneo)")}</DialogTitle>
           <DialogDescription>{trs("Ajusta días, modalidades y agregación.")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -203,8 +203,9 @@ export const EditMultiDayConfigDialog: React.FC<Props> = ({ open, onOpenChange, 
                     variant="ghost"
                     size="icon"
                     className="h-6 w-6 shrink-0"
+                    aria-label={`${trs("Eliminar día")} ${idx + 1}`}
                     onClick={() => removeDay(idx)}
-                    disabled={days.length <= 2 || isLinked}
+                    disabled={days.length <= 1 || isLinked}
                     title={isLinked ? trs("Hay rondas vinculadas con esta fecha") : undefined}
                   >
                     <X className="h-3 w-3" />
@@ -275,7 +276,7 @@ export const EditMultiDayConfigDialog: React.FC<Props> = ({ open, onOpenChange, 
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={() => onOpenChange(false)}>{trs("Cancelar")}</Button>
           <Button
-            disabled={!name.trim() || modes.length === 0 || sortedDays.length < 2 || saving}
+            disabled={!name.trim() || modes.length === 0 || sortedDays.length < 1 || saving}
             onClick={handleSave}
           >
             {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}

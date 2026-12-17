@@ -2429,5 +2429,12 @@
   "Premios equipos": "Team prizes",
   "Tipo de premios": "Prize type",
   "Por equipos": "By teams",
-  "Son premios independientes: un jugador puede ganar en ambos.": "These prizes are independent: a player can win in both."
+  "Son premios independientes: un jugador puede ganar en ambos.": "These prizes are independent: a player can win in both.",
+  "Torneo (1 o más días)": "Tournament (1 or more days)",
+  "Jugadores, equipos, grupos de juego y premios": "Players, teams, playing groups and prizes",
+  "Crear torneo": "Create tournament",
+  "Agrega al menos 1 día con fecha": "Add at least 1 day with a date",
+  "Verifica nombre, modalidades y al menos 1 día con fecha": "Check name, formats and at least 1 day with a date",
+  "Editar configuración (Torneo)": "Edit settings (Tournament)",
+  "Eliminar día": "Remove day"
 }

@@ -55,7 +55,6 @@ export const LeaderboardsInlineView: React.FC<LeaderboardsInlineViewProps> = ({
   const todayStr = format(new Date(), 'yyyy-MM-dd');
   const [mdDays, setMdDays] = useState<Array<{ date: string; label: string }>>([
     { date: todayStr, label: '' },
-    { date: todayStr, label: '' },
   ]);
   const [mdAggregation, setMdAggregation] = useState<'sum' | 'best_n'>('sum');
   const [mdBestN, setMdBestN] = useState<number>(2);
@@ -71,7 +70,7 @@ export const LeaderboardsInlineView: React.FC<LeaderboardsInlineViewProps> = ({
     setFormDescription('');
     setFormModes(['gross', 'net']);
     setFormStbPoints({ ...LEADERBOARD_DEFAULT_STABLEFORD_POINTS });
-    setMdDays([{ date: todayStr, label: '' }, { date: todayStr, label: '' }]);
+    setMdDays([{ date: todayStr, label: '' }]);
     setMdAggregation('sum');
     setMdBestN(2);
     setMdTeamConfig({ enabled: false, team_size: 2 });
@@ -93,8 +92,8 @@ export const LeaderboardsInlineView: React.FC<LeaderboardsInlineViewProps> = ({
     let result;
     if (createType === 'multi_day') {
       const validDays = mdDays.filter(d => d.date);
-      if (validDays.length < 2) {
-        toast.error(trs("Agrega al menos 2 días con fecha"));
+      if (validDays.length < 1) {
+        toast.error(trs("Agrega al menos 1 día con fecha"));
         setCreating(false);
         return;
       }
@@ -169,7 +168,7 @@ export const LeaderboardsInlineView: React.FC<LeaderboardsInlineViewProps> = ({
               <Plus className="h-4 w-4" />{' '}{trs("Crear Leaderboard")}
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-sm">
+          <DialogContent className="max-w-sm max-h-[85dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{trs("Nueva Competencia")}</DialogTitle>
             </DialogHeader>
@@ -223,9 +222,9 @@ export const LeaderboardsInlineView: React.FC<LeaderboardsInlineViewProps> = ({
                   <div className="flex items-center gap-3">
                     <CalendarDays className="h-5 w-5 text-primary" />
                     <div>
-                      <div className="font-medium text-foreground">{trs("Multi-día")}</div>
+                      <div className="font-medium text-foreground">{trs("Torneo (1 o más días)")}</div>
                       <div className="text-sm text-muted-foreground">
-                        {trs("Varios días con standings por día y acumulado")}
+                        {trs("Jugadores, equipos, grupos de juego y premios")}
                       </div>
                     </div>
                   </div>
@@ -351,11 +350,12 @@ export const LeaderboardsInlineView: React.FC<LeaderboardsInlineViewProps> = ({
                         onChange={e => updateDay(idx, 'label', e.target.value)}
                         className="h-8 text-xs flex-1"
                       />
-                      {mdDays.length > 2 && (
+                      {mdDays.length > 1 && (
                         <Button
                           variant="ghost"
                           size="icon"
                           className="h-6 w-6 shrink-0"
+                          aria-label={`${trs("Eliminar día")} ${idx + 1}`}
                           onClick={() => removeDay(idx)}
                         >
                           <X className="h-3 w-3" />
@@ -430,11 +430,11 @@ export const LeaderboardsInlineView: React.FC<LeaderboardsInlineViewProps> = ({
                 </Button>
                 <Button
                   onClick={handleCreate}
-                  disabled={!formName.trim() || formModes.length === 0 || mdDays.length < 2 || creating}
+                  disabled={!formName.trim() || formModes.length === 0 || mdDays.filter(d => d.date).length < 1 || creating}
                   className="w-full"
                 >
                   {creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                  {trs("Crear Multi-día")}
+                  {trs("Crear torneo")}
                 </Button>
               </div>
             )}
