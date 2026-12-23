@@ -93,4 +93,5 @@
 
 ## Instagram video 1 revision
 - [x] Exported and verified the three revised Click labels, preserving screens, timings and chimes (52s, all 11 scene frames reviewed, full decode passed). Original in-app installation guide wording remains unchanged.
-- [ ] Sports-themed instrumental proposal generated; incorporation waits for Sergio’s music choice.
+- [x] Sergio approved the sports-themed instrumental v3.
+- [x] Added four real-screen named friend-group creation and round-selection scenes with fictional intercepted data; mixed approved sports music and exported music/chimes-only 72s versions. Both full decodes passed; all 15 scene frames reviewed. Saved editable timelines/sources. No live groups/friends/accounts changed; phone listening and Instagram legibility await owner review.
