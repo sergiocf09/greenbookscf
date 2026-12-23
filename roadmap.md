@@ -99,5 +99,6 @@
 ## Instagram video 2 script and series branding
 - [x] Wrote an 80-second review script for round setup and live results, highlighting friend groups and bet templates, with fictional players and a checkable score example. No app code or live data changed.
 - [ ] Video 2 recording/render waits for owner approval of the script.
-- [ ] New sports music v4 generated and fully decoded; mixing into Videos 1 and 2 waits for owner selection.
+- [x] Owner chose distinct tracks: preserve sports v3 for Video 1; sports v4 approved for Video 2 only.
+- [x] Revised Video 2 script to ~95s with starting handicaps, player-row/rival-column matrix, pair adjustment/save and historical sliding apply/save. Checked against current matrix code; no recording or live writes in this revision.
 - [x] Applied logo-style serif italic GreenBook to Video 1 footer and intro/end branding; all 15 scene frames inspected and full 72s H264/yuv420p decode passed. Chimes preserved; phone listening remains unverified. Video 2 inherits the same rule.
