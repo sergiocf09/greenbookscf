@@ -95,3 +95,9 @@
 - [x] Exported and verified the three revised Click labels, preserving screens, timings and chimes (52s, all 11 scene frames reviewed, full decode passed). Original in-app installation guide wording remains unchanged.
 - [x] Sergio approved the sports-themed instrumental v3.
 - [x] Added four real-screen named friend-group creation and round-selection scenes with fictional intercepted data; mixed approved sports music and exported music/chimes-only 72s versions. Both full decodes passed; all 15 scene frames reviewed. Saved editable timelines/sources. No live groups/friends/accounts changed; phone listening and Instagram legibility await owner review.
+
+## Instagram video 2 script and series branding
+- [x] Wrote an 80-second review script for round setup and live results, highlighting friend groups and bet templates, with fictional players and a checkable score example. No app code or live data changed.
+- [ ] Video 2 recording/render waits for owner approval of the script.
+- [ ] New sports music v4 generated and fully decoded; mixing into Videos 1 and 2 waits for owner selection.
+- [x] Applied logo-style serif italic GreenBook to Video 1 footer and intro/end branding; all 15 scene frames inspected and full 72s H264/yuv420p decode passed. Chimes preserved; phone listening remains unverified. Video 2 inherits the same rule.
