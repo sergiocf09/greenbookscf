@@ -90,3 +90,7 @@
 ## Instagram onboarding video 1
 - [x] Capture real registration/sign-in, iPhone installation guide and friends screens with isolated fictional network responses; no external account creation, emails or friendship writes.
 - [x] Deliver first review cut: 52s, 1080x1920 H264, Spanish text, real screenshots with slow zooms/tap highlights, chimes-only and music versions, cover and editable layers. Full decode and all scene frames checked; deliberate still holds and chimes-only silence explained. Native home-screen recording and listening not verified; music awaits owner preference. No app logic or live data changed.
+
+## Instagram video 1 revision
+- [x] Exported and verified the three revised Click labels, preserving screens, timings and chimes (52s, all 11 scene frames reviewed, full decode passed). Original in-app installation guide wording remains unchanged.
+- [ ] Sports-themed instrumental proposal generated; incorporation waits for Sergio’s music choice.
