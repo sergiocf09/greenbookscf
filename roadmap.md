@@ -86,3 +86,7 @@
 ## Tournament individual participation
 - [x] Reversible manager-only individual exclusion (0055/0056), preserving roster/teams/scores and frozen prizes; no simulations.
 - [x] SQL rollback checks: creator/admin exclusion/restoration, outsider/anon denial, frozen lock/reopen, stale-freeze guard and roster unchanged; zero temporary rows remain. Signed-in 360px browser with intercepted fixture data verifies exclusion, re-entry, team members and provisional prize reassignment, including reopening the page and no horizontal overflow. Real tournaments untouched; desktop/English/another administrator session not exercised. Five new unit tests; full suite 359 pass / 0 fail / same 11 skipped.
+
+## Instagram onboarding video 1
+- [x] Capture real registration/sign-in, iPhone installation guide and friends screens with isolated fictional network responses; no external account creation, emails or friendship writes.
+- [x] Deliver first review cut: 52s, 1080x1920 H264, Spanish text, real screenshots with slow zooms/tap highlights, chimes-only and music versions, cover and editable layers. Full decode and all scene frames checked; deliberate still holds and chimes-only silence explained. Native home-screen recording and listening not verified; music awaits owner preference. No app logic or live data changed.
