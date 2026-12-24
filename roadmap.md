@@ -103,3 +103,4 @@
 - [x] Owner chose distinct tracks: preserve sports v3 for Video 1; sports v4 approved for Video 2 only.
 - [x] Revised Video 2 script to ~95s with starting handicaps, player-row/rival-column matrix, pair adjustment/save and historical sliding apply/save. Checked against current matrix code; no recording or live writes in this revision.
 - [x] Applied logo-style serif italic GreenBook to Video 1 footer and intro/end branding; all 15 scene frames inspected and full 72s H264/yuv420p decode passed. Chimes preserved; phone listening remains unverified. Video 2 inherits the same rule.
+- [x] Video 2 v3 (105s, 18 scenes): recaptured all screens after app animations settle (no half-transparent menus/dialogs), shorter crossfades, and new ending showing balances before and after marking Doble Agua on a confirmed hole. Phone/Instagram review by owner still pending.
