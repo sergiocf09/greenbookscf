@@ -2169,7 +2169,8 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
                             const v = hs.map(h => m.get(h.number)).filter((x): x is number => typeof x === 'number');
                             return v.length ? v.reduce((a, b) => a + b, 0) : null;
                           };
-                          const nines = [holes.slice(0, 9), holes.slice(9, 18)].filter(n => n.length);
+                          const order = getNineHoles(startingHole);
+                          const nines = [order.front, order.back].map(n => holes.filter(h => n.includes(h.number))).filter(n => n.length);
                           return (
                             <div className="mt-2 rounded-lg border border-border bg-background p-1.5 space-y-1.5">
                               <button
@@ -4295,6 +4296,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
         };
         return (
           <NinesResultsCard
+            startingHole={startingHole}
             players={allPlayersForCalculations}
             ninesConfig={ninesCfg}
             scores={scores}

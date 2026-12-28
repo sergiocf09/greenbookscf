@@ -12,6 +12,7 @@ import { getCrossGroupPairBalance, isCrossGroupPairInMap } from '@/lib/crossGrou
 import { calculateConejaBets } from '@/lib/conejaCalculations';
 import { calculateBloquesForPair, getBloquesPairKey, type BloqueResult } from '@/lib/bets/bloques';
 import { BloquesStrip } from './BloquesStrip';
+import { getCarosHoles } from '@/lib/bets/caros';
 import { BloquesLastBlockPress } from './BloquesLastBlockPress';
 import { detectScoreBasedMarkers, mergeMarkers } from '@/lib/scoreDetection';
 import { getMedalGeneralBilateralResult, getStablefordBilateralResult } from './GroupBetsCard';
@@ -1085,18 +1086,19 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
           const summary = groupedSummaries['Caros'];
           const description = summary?.details?.[0]?.description || '';
           const match = description.match(/(\d+) vs (\d+)/);
-          // Compute actual net strokes for holes 15-18 so ties show real scores (not 0 vs 0)
+          // Compute actual net strokes for the Caros holes so ties show real scores (not 0 vs 0)
+          const carosHoles = getCarosHoles(resolvedCfg.caros?.startHole, resolvedCfg.caros?.endHole, startingHole);
           const carosPlayerNet = (() => {
             if (match) return parseInt(match[1]);
             // Fallback: compute directly from confirmed scores
             const playerScores = confirmedScores.get(player.id) || [];
-            return playerScores.filter(s => s.holeNumber >= 15 && s.holeNumber <= 18)
+            return playerScores.filter(s => carosHoles.includes(s.holeNumber))
               .reduce((sum, s) => sum + (Number.isFinite(s.netScore) ? s.netScore : (s.strokes || 0)), 0);
           })();
           const carosRivalNet = (() => {
             if (match) return parseInt(match[2]);
             const rivalScores = confirmedScores.get(rival.id) || [];
-            return rivalScores.filter(s => s.holeNumber >= 15 && s.holeNumber <= 18)
+            return rivalScores.filter(s => carosHoles.includes(s.holeNumber))
               .reduce((sum, s) => sum + (Number.isFinite(s.netScore) ? s.netScore : (s.strokes || 0)), 0);
           })();
           return {
@@ -2209,6 +2211,7 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
                               </span>
                             </div>
                             <BloquesStrip
+                              startingHole={startingHole}
                               playerA={player}
                               playerB={rival}
                               blocks={bloquesData}
@@ -3386,6 +3389,7 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
                                           </span>
                                         </div>
                                         <BloquesStrip
+                                          startingHole={startingHole}
                                           playerA={player}
                                           playerB={rival}
                                           blocks={bloquesData}

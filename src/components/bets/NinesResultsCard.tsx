@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import React, { useMemo } from 'react';
 import { Player, PlayerScore, GolfCourse, NinesConfig } from '@/types/golf';
 import { buildNinesHoleDetails, calculateNinesPlayerSummaries, calculateNinesBets, distributeNinesPoints } from '@/lib/bets/nines';
-import { calculateStrokesPerHole } from '@/lib/handicapUtils';
+import { calculateStrokesPerHole, getNineHoles } from '@/lib/handicapUtils';
 import { disambiguateInitials } from '@/lib/playerInput';
 import { fmtMoney } from '@/lib/formatMoney';
 import { cn } from '@/lib/utils';
@@ -21,6 +21,7 @@ interface NinesResultsCardProps {
   scores: Map<string, PlayerScore[]>;
   course: GolfCourse;
   basePlayerId: string;
+  startingHole?: 1 | 10;
 }
 
 interface PlayerPointsSummary {
@@ -35,9 +36,11 @@ interface HolePointData {
 }
 
 export const NinesResultsCard: React.FC<NinesResultsCardProps> = ({
-  players, ninesConfig, scores, course, basePlayerId,
+  players, ninesConfig, scores, course, basePlayerId, startingHole = 1,
 }) => {
   const { t } = useTranslation();
+  // Front = first nine played (10-18 when the round starts on hole 10)
+  const nines = useMemo(() => getNineHoles(startingHole), [startingHole]);
   const activePlayers = useMemo(() =>
     players.filter(p => ninesConfig.playerIds.includes(p.id)),
     [players, ninesConfig.playerIds]
@@ -65,9 +68,9 @@ export const NinesResultsCard: React.FC<NinesResultsCardProps> = ({
       }));
       // Calculate F/B splits
       const sums: PlayerPointsSummary[] = rawSums.map(s => {
-        const front = hd.filter(h => h.holeNumber <= 9).reduce((sum, h) =>
+        const front = hd.filter(h => nines.front.includes(h.holeNumber)).reduce((sum, h) =>
           sum + (h.playerPoints.find(p => p.playerId === s.playerId)?.points ?? 0), 0);
-        const back = hd.filter(h => h.holeNumber > 9).reduce((sum, h) =>
+        const back = hd.filter(h => nines.back.includes(h.holeNumber)).reduce((sum, h) =>
           sum + (h.playerPoints.find(p => p.playerId === s.playerId)?.points ?? 0), 0);
         return { ...s, pointsFront: front, pointsBack: back };
       }).sort((a, b) => b.totalPoints - a.totalPoints);
@@ -103,7 +106,7 @@ export const NinesResultsCard: React.FC<NinesResultsCardProps> = ({
       activePlayers.forEach(p => {
         const pts = p.id === restingPlayer.id ? 3 : (pointsMap.get(p.id) ?? 3);
         pointsAccum.set(p.id, (pointsAccum.get(p.id) ?? 0) + pts);
-        if (h <= 9) pointsFront.set(p.id, (pointsFront.get(p.id) ?? 0) + pts);
+        if (nines.front.includes(h)) pointsFront.set(p.id, (pointsFront.get(p.id) ?? 0) + pts);
         else pointsBack.set(p.id, (pointsBack.get(p.id) ?? 0) + pts);
         if (p.id === restingPlayer.id) restCount.set(p.id, (restCount.get(p.id) ?? 0) + 1);
         holePoints.push({ playerId: p.id, points: pts, resting: p.id === restingPlayer.id });
@@ -120,7 +123,7 @@ export const NinesResultsCard: React.FC<NinesResultsCardProps> = ({
     })).sort((a, b) => b.totalPoints - a.totalPoints);
 
     return { summaries: sums, holeData: hd };
-  }, [activePlayers, scores, ninesConfig, course, missingIds]);
+  }, [activePlayers, scores, ninesConfig, course, missingIds, nines]);
 
   const bets = useMemo(() => {
     if (activePlayers.length === 3) {
@@ -273,7 +276,7 @@ export const NinesResultsCard: React.FC<NinesResultsCardProps> = ({
                 `grid-cols-[50px_repeat(9,1fr)_35px]`
               )}>
                 <div></div>
-                {[1,2,3,4,5,6,7,8,9].map(h => <div key={h} className="text-center">{h}</div>)}
+                {nines.front.map(h => <div key={h} className="text-center">{h}</div>)}
                 <div className="text-center font-semibold">{trs("F9")}</div>
               </div>
               {summaries.map(s => {
@@ -282,7 +285,7 @@ export const NinesResultsCard: React.FC<NinesResultsCardProps> = ({
                 return (
                   <div key={s.playerId} className="grid grid-cols-[50px_repeat(9,1fr)_35px] gap-0.5 items-center">
                     <PlayerAvatar initials={getPlayerAbbr(player)} background={player.color} size="sm" isLoggedInUser={s.playerId === basePlayerId} />
-                    {[1,2,3,4,5,6,7,8,9].map(h => {
+                    {nines.front.map(h => {
                       const hd = holeData.find(d => d.holeNumber === h);
                       const pp = hd?.playerPoints.find(p => p.playerId === s.playerId);
                       const ninesStrokes = (ninesStrokesMap.get(s.playerId) ?? [])[h - 1] ?? 0;
@@ -303,7 +306,7 @@ export const NinesResultsCard: React.FC<NinesResultsCardProps> = ({
               {/* Back 9 */}
               <div className="grid grid-cols-[50px_repeat(9,1fr)_35px] gap-0.5 text-[8px] text-muted-foreground mt-2">
                 <div></div>
-                {[10,11,12,13,14,15,16,17,18].map(h => <div key={h} className="text-center">{h}</div>)}
+                {nines.back.map(h => <div key={h} className="text-center">{h}</div>)}
                 <div className="text-center font-semibold">{trs("B9")}</div>
               </div>
               {summaries.map(s => {
@@ -312,7 +315,7 @@ export const NinesResultsCard: React.FC<NinesResultsCardProps> = ({
                 return (
                   <div key={`${s.playerId}-back`} className="grid grid-cols-[50px_repeat(9,1fr)_35px] gap-0.5 items-center">
                     <PlayerAvatar initials={getPlayerAbbr(player)} background={player.color} size="sm" isLoggedInUser={s.playerId === basePlayerId} />
-                    {[10,11,12,13,14,15,16,17,18].map(h => {
+                    {nines.back.map(h => {
                       const hd = holeData.find(d => d.holeNumber === h);
                       const pp = hd?.playerPoints.find(p => p.playerId === s.playerId);
                       const ninesStrokes = (ninesStrokesMap.get(s.playerId) ?? [])[h - 1] ?? 0;

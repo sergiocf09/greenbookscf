@@ -5,7 +5,7 @@ import React, { useMemo, useState } from 'react';
 import { fmtMoney } from '@/lib/formatMoney';
 import { cn } from '@/lib/utils';
 import { Player, PlayerScore, BetConfig, GolfCourse, StablefordPointConfig, DEFAULT_STABLEFORD_POINTS, ZooAnimalType, ZOO_ANIMALS, SixesSetAssignment } from '@/types/golf';
-import { calculateStrokesPerHole, getSegmentHoleRanges } from '@/lib/handicapUtils';
+import { calculateStrokesPerHole, getNineHoles, getSegmentHoleRanges } from '@/lib/handicapUtils';
 import { calculateZoologicoAnimalResult, ZoologicoAnimalResult } from '@/lib/betCalculations';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -93,12 +93,14 @@ const calculateStablefordPoints = (
   players: Player[],
   scores: Map<string, PlayerScore[]>,
   course: GolfCourse,
-  betConfig: BetConfig
+  betConfig: BetConfig,
+  startingHole: 1 | 10 = 1
 ): StablefordPlayerResult[] => {
   if (!betConfig.stableford?.enabled) return [];
   
   const points = betConfig.stableford.points || DEFAULT_STABLEFORD_POINTS;
   const playerHandicaps = betConfig.stableford.playerHandicaps || [];
+  const frontHoles = new Set(getNineHoles(startingHole).front);
   
   return players.map(player => {
     const playerScores = scores.get(player.id) || [];
@@ -131,7 +133,7 @@ const calculateStablefordPoints = (
       
       holePoints.push({ holeNumber: score.holeNumber, points: holePoint, toPar, strokesReceived });
       
-      if (score.holeNumber <= 9) {
+      if (frontHoles.has(score.holeNumber)) {
         pointsFront += holePoint;
       } else {
         pointsBack += holePoint;
@@ -665,7 +667,8 @@ const StablefordResultBlock: React.FC<{
   label?: string;
   sameGroupPlayerIds: Set<string>;
   getPlayerAbbr: (p: Player) => string;
-}> = ({ results, amount, basePlayerId, label, sameGroupPlayerIds, getPlayerAbbr }) => {
+  startingHole?: 1 | 10;
+}> = ({ results, amount, basePlayerId, label, sameGroupPlayerIds, getPlayerAbbr, startingHole = 1 }) => {
   if (results.length === 0) return null;
   const isWinner = results[0].pointsTotal > (results[1]?.pointsTotal ?? 0);
   const winnerInSameGroup = isWinner && sameGroupPlayerIds.has(results[0].playerId);
@@ -708,6 +711,7 @@ const StablefordResultBlock: React.FC<{
         </PopoverTrigger>
         <PopoverContent className="w-[340px] max-h-[70vh] overflow-y-auto" side="top">
           <StablefordHoleDetail
+            startingHole={startingHole}
             label={label}
             rows={results.map(r => ({
               id: r.playerId,
@@ -1379,13 +1383,13 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
 
   const stablefordGroupResults = useMemo(() => {
     if (!hasMultipleGroups || stablefordScope === 'global') return [];
-    return calculateStablefordPoints(sameGroupPlayers, scores, course, betConfig);
-  }, [sameGroupPlayers, scores, course, betConfig, hasMultipleGroups, stablefordScope]);
+    return calculateStablefordPoints(sameGroupPlayers, scores, course, betConfig, startingHole);
+  }, [startingHole, sameGroupPlayers, scores, course, betConfig, hasMultipleGroups, stablefordScope]);
 
   const stablefordGlobalResults = useMemo(() => {
     if (hasMultipleGroups && stablefordScope === 'group') return [];
-    return calculateStablefordPoints(players, scores, course, betConfig);
-  }, [players, scores, course, betConfig, hasMultipleGroups, stablefordScope]);
+    return calculateStablefordPoints(players, scores, course, betConfig, startingHole);
+  }, [startingHole, players, scores, course, betConfig, hasMultipleGroups, stablefordScope]);
 
   // For backward compat
   const stablefordResults = stablefordGroupResults.length > 0 ? stablefordGroupResults : stablefordGlobalResults;
@@ -1732,13 +1736,12 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
       return { holes: holeResults, totalByPlayer, skinCountByPlayer };
     };
 
-    const frontHoles = Array.from({ length: 9 }, (_, i) => i + 1);
-    const backHoles = Array.from({ length: 9 }, (_, i) => i + 10);
+    const { front: frontHoles, back: backHoles } = getNineHoles(startingHole);
     const front = processSegment(frontHoles, cfg.frontAmount, 'front');
     const back = processSegment(backHoles, cfg.backAmount, 'back');
 
     return { front, back, participants, cfg };
-  }, [betConfig.skinsGrupal, sameGroupPlayers, scores, course, players]);
+  }, [betConfig.skinsGrupal, sameGroupPlayers, scores, course, players, startingHole]);
 
   const puttsGeneralEnabled = !!(betConfig as any).puttsGeneral?.enabled;
   const girGeneralEnabled = !!(betConfig as any).girGeneral?.enabled;
@@ -2932,6 +2935,7 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
               {/* Group result */}
               {stablefordGroupResults.length > 0 && (
                 <StablefordResultBlock
+                  startingHole={startingHole}
                   results={stablefordGroupResults}
                   amount={betConfig.stableford.amount ?? 100}
                   basePlayerId={basePlayerId}
@@ -2944,6 +2948,7 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
               {/* Global result */}
               {stablefordGlobalResults.length > 0 && (
                 <StablefordResultBlock
+                  startingHole={startingHole}
                   results={stablefordGlobalResults}
                   amount={betConfig.stableford.amount ?? 100}
                   basePlayerId={basePlayerId}
@@ -3148,6 +3153,7 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
 
       {vegasHook?.isActive && vegasHook.vegasConfig && (
         <VegasResultsCard
+          startingHole={startingHole}
           players={players}
           vegasConfig={vegasHook.vegasConfig}
           scores={scores}
@@ -3163,6 +3169,7 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
 
       {ninesHook?.isActive && ninesHook.ninesConfig && (
         <NinesResultsCard
+          startingHole={startingHole}
           players={players}
           ninesConfig={ninesHook.ninesConfig}
           scores={scores}

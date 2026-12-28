@@ -502,6 +502,7 @@ export const HistoricalRoundView: React.FC<HistoricalRoundViewProps> = ({
             players={scorecardPlayers}
             teeColor={displayData.teeColor}
             date={displayData.date}
+            startingHole={snapshot?.startingHole}
             roundHoles={((snapshot as any)?.betConfig?.roundHoles === 9 ? 9 : 18) as 9 | 18}
           />
 

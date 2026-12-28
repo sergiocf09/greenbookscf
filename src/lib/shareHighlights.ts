@@ -3,6 +3,7 @@
  * Three badges: Best Medal Gross Total, Best Front 9, Best Back 9.
  */
 
+import { getNineHoles } from '@/lib/handicapUtils';
 import { formatPlayerName, formatPlayerNameTwoWords } from '@/lib/playerInput';
 
 export interface BadgeData {
@@ -107,6 +108,8 @@ export function calcHighlightsFromSnapshot(s: any): ShareHighlights {
     });
   });
 
+  // Front = first nine played (10-18 when the round starts on hole 10)
+  const nines = getNineHoles(Number(s?.startingHole) === 10 ? 10 : 1);
   const totalScores: ScoreEntry[] = [];
   const frontScores: ScoreEntry[] = [];
   const backScores: ScoreEntry[] = [];
@@ -126,10 +129,10 @@ export function calcHighlightsFromSnapshot(s: any): ShareHighlights {
 
     const total = valid.reduce((sum: number, sc: any) => sum + Number(sc?.strokes || 0), 0);
     const front = valid
-      .filter((sc: any) => Number(sc?.holeNumber) >= 1 && Number(sc?.holeNumber) <= 9)
+      .filter((sc: any) => nines.front.includes(Number(sc?.holeNumber)))
       .reduce((sum: number, sc: any) => sum + Number(sc?.strokes || 0), 0);
     const back = valid
-      .filter((sc: any) => Number(sc?.holeNumber) >= 10 && Number(sc?.holeNumber) <= 18)
+      .filter((sc: any) => nines.back.includes(Number(sc?.holeNumber)))
       .reduce((sum: number, sc: any) => sum + Number(sc?.strokes || 0), 0);
 
     const primaryId = idCandidates[0] || `unknown-${Math.random()}`;

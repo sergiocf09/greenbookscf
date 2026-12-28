@@ -213,7 +213,7 @@ export const Scorecard: React.FC<ScorecardProps> = ({
         else if (toPar === 3) holePoint = points.tripleBogey;
         else holePoint = points.quadrupleOrWorse;
         
-        if (score.holeNumber <= 9) front += holePoint;
+        if ((score.holeNumber >= 10) === (startingHole === 10)) front += holePoint;
         else back += holePoint;
       });
       
@@ -221,7 +221,7 @@ export const Scorecard: React.FC<ScorecardProps> = ({
     });
     
     return results;
-  }, [betConfig, displayPlayers, scores, course]);
+  }, [betConfig, displayPlayers, scores, course, startingHole]);
 
   return (
     <div className="bg-card border border-border rounded-xl overflow-hidden">

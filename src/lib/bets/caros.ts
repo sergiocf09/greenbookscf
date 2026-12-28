@@ -2,6 +2,7 @@
  * Caros Bet Calculator — configurable hole range (default 15-18) special bet
  */
 import { Player, PlayerScore, BetConfig, GolfCourse, BilateralHandicap } from '@/types/golf';
+import { getNineHoles } from '../handicapUtils';
 import { resolveConfigForGroup, isBetEnabledAnywhere } from '../groupBetOverrides';
 import {
   BetSummary,
@@ -11,6 +12,16 @@ import {
   getAdjustedScoresForPair,
   getHoleScore,
 } from './shared';
+
+/**
+ * Physical holes of the Caros bet. startHole/endHole are play-order positions
+ * (1..18): when the round starts on hole 10, "15-18" are the 15th-18th holes
+ * PLAYED, i.e. physical holes 6-9.
+ */
+export const getCarosHoles = (startHole = 15, endHole = 18, startingHole: 1 | 10 = 1): number[] => {
+  const nines = getNineHoles(startingHole);
+  return [...nines.front, ...nines.back].slice(startHole - 1, endHole);
+};
 
 export const calculateCarosBets = (
   players: Player[],
@@ -44,18 +55,7 @@ export const calculateCarosBets = (
       if (!rc.caros.enabled || rc.caros.amount <= 0) continue;
       if (!shouldCalculatePair(rc.caros, playerA.id, playerB.id)) continue;
 
-      const startHole = rc.caros.startHole ?? 15;
-      const endHole = rc.caros.endHole ?? 18;
-      // Interpret startHole/endHole as play-order positions (1..18). When the
-      // round starts on hole 10, "holes 15-18" means the 15th-18th holes
-      // PLAYED, i.e. physical holes 6,7,8,9. Map play-order → physical hole.
-      const playOrder: number[] = startingHole === 10
-        ? [10,11,12,13,14,15,16,17,18,1,2,3,4,5,6,7,8,9]
-        : [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18];
-      const caroHoles = Array.from(
-        { length: endHole - startHole + 1 },
-        (_, i) => playOrder[(startHole - 1) + i]
-      ).filter((h): h is number => typeof h === 'number');
+      const caroHoles = getCarosHoles(rc.caros.startHole, rc.caros.endHole, startingHole);
 
       const adjustedScores = getAdjustedScoresForPair(playerA, playerB, scores, course, bilateralHandicaps, startingHole);
 

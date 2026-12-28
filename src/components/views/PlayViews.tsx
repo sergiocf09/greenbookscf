@@ -150,6 +150,7 @@ export function PlayViews(props: PlayViewsProps) {
           : players;
         return (
           <BetSetup
+            startingHole={startingHole}
             config={betConfig}
             onChange={setBetConfig}
             players={myGroupPlayers}

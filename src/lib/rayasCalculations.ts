@@ -685,16 +685,15 @@ const calculateRayasForPair = (
   let medalTotalRayaWinner: string | null = null;
   let medalTotalAmountA = 0;
   
-  // 9H mode: only the active segment exists. Skip the inactive medal segment
-  // and always skip Medal Total (which requires both 9s).
+  // 9H mode: only the played nine exists and it is always the Front, whichever
+  // hole the round starts on. Skip Back and Medal Total (which requires both 9s).
   const isNineHole = ((config as any).roundHoles ?? 18) === 9;
-  const skipFrontMedal = isNineHole && startingHole === 10;
-  const skipBackMedal = isNineHole && startingHole === 1;
+  const skipBackMedal = isNineHole;
   const skipMedalTotal = isNineHole;
 
   if (medalConfig.enabled) {
-    // Front medal (skip in 9H starting on 10)
-    if (!skipFrontMedal) {
+    // Front medal (first nine played)
+    {
       const frontTotalA = getSegmentNetTotal(playerA.id, adjustedScores, 'front', startingHole, ((config as any).roundHoles ?? 18) as 9 | 18);
       const frontTotalB = getSegmentNetTotal(playerB.id, adjustedScores, 'front', startingHole, ((config as any).roundHoles ?? 18) as 9 | 18);
       if (frontTotalA < frontTotalB) {
@@ -720,7 +719,7 @@ const calculateRayasForPair = (
       }
     }
 
-    // Back medal (skip in 9H starting on 1)
+    // Back medal (skip in 9H)
     if (!skipBackMedal) {
       const backTotalA = getSegmentNetTotal(playerA.id, adjustedScores, 'back', startingHole, ((config as any).roundHoles ?? 18) as 9 | 18);
       const backTotalB = getSegmentNetTotal(playerB.id, adjustedScores, 'back', startingHole, ((config as any).roundHoles ?? 18) as 9 | 18);

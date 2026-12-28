@@ -33,15 +33,16 @@ interface Props {
   /** Effective carry-on-tie for this pair (override > group > base). When false, tied blocks are neutralized (gray + dashes). */
   carryOverOnTie?: boolean;
   className?: string;
+  startingHole?: 1 | 10;
 }
 
 export const BloquesStrip: React.FC<Props> = ({
   playerA, playerB, blocks, course, handicapA = 0, handicapB = 0, getStrokes,
-  basePlayerId, allPlayers, carryOverOnTie = true, className,
+  basePlayerId, allPlayers, carryOverOnTie = true, className, startingHole = 1,
 }) => {
   const { t } = useTranslation();
-  const strokesA = calculateStrokesPerHole(handicapA, course);
-  const strokesB = calculateStrokesPerHole(handicapB, course);
+  const strokesA = calculateStrokesPerHole(handicapA, course, startingHole);
+  const strokesB = calculateStrokesPerHole(handicapB, course, startingHole);
 
   const disambiguated = useMemo(
     () => disambiguateInitials(allPlayers && allPlayers.length > 0 ? allPlayers : [playerA, playerB]),

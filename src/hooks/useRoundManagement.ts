@@ -1962,15 +1962,16 @@ export const useRoundManagement = ({
         };
 
         if (betConfigWithHandicaps.medal?.enabled !== false) {
+          const { front, back } = getSegmentHoleRanges(roundState.startingHole);
           for (let i = 0; i < sanitizedPlayers.length; i++) {
             for (let j = 0; j < sanitizedPlayers.length; j++) {
               if (i === j) continue;
               const pA = sanitizedPlayers[i];
               const pB = sanitizedPlayers[j];
-              const frontNetA = getNetForSegment(pA.id, 1, 9);
-              const frontNetB = getNetForSegment(pB.id, 1, 9);
-              const backNetA  = getNetForSegment(pA.id, 10, 18);
-              const backNetB  = getNetForSegment(pB.id, 10, 18);
+              const frontNetA = getNetForSegment(pA.id, ...front);
+              const frontNetB = getNetForSegment(pB.id, ...front);
+              const backNetA  = getNetForSegment(pA.id, ...back);
+              const backNetB  = getNetForSegment(pB.id, ...back);
               const totalNetA = getNetForSegment(pA.id, 1, 18);
               const totalNetB = getNetForSegment(pB.id, 1, 18);
               pairSegmentResults[`${pA.id}::${pB.id}::Medal Front 9::front`]  = { resultText: `${frontNetA} vs ${frontNetB}` };
@@ -1981,8 +1982,8 @@ export const useRoundManagement = ({
                 (confirmedScoresForClose.get(pid) || [])
                   .filter(sc => sc.holeNumber >= s && sc.holeNumber <= e && typeof sc.putts === 'number')
                   .reduce((sum, sc) => sum + (sc.putts || 0), 0);
-              const pPuttsFront = puttsFn(pA.id, 1, 9);  const rPuttsFront = puttsFn(pB.id, 1, 9);
-              const pPuttsBack  = puttsFn(pA.id, 10, 18); const rPuttsBack  = puttsFn(pB.id, 10, 18);
+              const pPuttsFront = puttsFn(pA.id, ...front);  const rPuttsFront = puttsFn(pB.id, ...front);
+              const pPuttsBack  = puttsFn(pA.id, ...back); const rPuttsBack  = puttsFn(pB.id, ...back);
               pairSegmentResults[`${pA.id}::${pB.id}::Putts Front 9::front`] = { resultText: `${pPuttsFront} vs ${rPuttsFront} putts` };
               pairSegmentResults[`${pA.id}::${pB.id}::Putts Back 9::back`]   = { resultText: `${pPuttsBack} vs ${rPuttsBack} putts` };
               pairSegmentResults[`${pA.id}::${pB.id}::Putts Total::total`] = { resultText: `${pPuttsFront + pPuttsBack} vs ${rPuttsFront + rPuttsBack} putts` };

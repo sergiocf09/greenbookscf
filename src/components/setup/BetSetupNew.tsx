@@ -26,6 +26,7 @@ interface BetSetupProps {
   /** Matrix strokes lookup — returns strokes A gives to B (positive = A gives) */
   getStrokesForLocalPair?: (localIdA: string, localIdB: string) => number;
   getLocalPairStrokeState?: (localIdA: string, localIdB: string) => { strokes: number; hasExplicitOverride: boolean };
+  startingHole?: 1 | 10;
 }
 
 type GroupTab = 'inherited' | 'mygroup';
@@ -39,6 +40,7 @@ export const BetSetup: React.FC<BetSetupProps> = ({
   isOrganizer = true,
   getStrokesForLocalPair,
   getLocalPairStrokeState,
+  startingHole = 1,
 }) => {
   const { profile } = useAuth();
   const { t } = useTranslation();
@@ -158,6 +160,7 @@ export const BetSetup: React.FC<BetSetupProps> = ({
       )}
       {activeCategory === 'parejas' && (
         <ParejasBets
+          startingHole={startingHole}
           config={activeConfig}
           players={players}
           expandedSections={expandedSections}

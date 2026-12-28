@@ -13,6 +13,7 @@ import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { GolfCourse, PlayerScore } from '@/types/golf';
+import { getNineHoles } from '@/lib/handicapUtils';
 import { Zap, Minus, Plus, Check, ArrowLeft } from 'lucide-react';
 
 
@@ -172,8 +173,6 @@ export const QuickScoreEntry: React.FC<QuickScoreEntryProps> = ({
   startingHole = 1,
 }) => {
   const isNineHole = roundHoles === 9;
-  const showFront = !isNineHole || startingHole === 1;
-  const showBack = !isNineHole || startingHole === 10;
   const totalActiveHoles = isNineHole ? 9 : 18;
   const [scores, setScores] = useState<Record<number, { strokes: number; putts: number }>>({});
   const [confirmedInSession, setConfirmedInSession] = useState<Set<number>>(new Set());
@@ -284,21 +283,14 @@ export const QuickScoreEntry: React.FC<QuickScoreEntryProps> = ({
     return count;
   }, [isHoleConfirmed, isNineHole, startingHole]);
 
-  const frontTotal = useMemo(() => {
-    let total = 0;
-    for (let h = 1; h <= 9; h++) {
-      if (isHoleConfirmed(h)) total += scores[h]?.strokes || 0;
-    }
-    return total || '-';
-  }, [scores, isHoleConfirmed]);
-
-  const backTotal = useMemo(() => {
-    let total = 0;
-    for (let h = 10; h <= 18; h++) {
-      if (isHoleConfirmed(h)) total += scores[h]?.strokes || 0;
-    }
-    return total || '-';
-  }, [scores, isHoleConfirmed]);
+  // First nine played goes first (10-18 when the round starts on hole 10)
+  const order = getNineHoles(startingHole);
+  const nineTotal = (holes: number[]): number =>
+    holes.reduce((sum, h) => sum + (isHoleConfirmed(h) ? scores[h]?.strokes || 0 : 0), 0);
+  const sections = [
+    { title: `${trs("IDA")} (${order.front[0]}-${order.front[8]})`, short: 'OUT', holes: order.front },
+    ...(isNineHole ? [] : [{ title: `${trs("VUELTA")} (${order.back[0]}-${order.back[8]})`, short: 'IN', holes: order.back }]),
+  ].map(section => ({ ...section, total: nineTotal(section.holes) }));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -328,13 +320,12 @@ export const QuickScoreEntry: React.FC<QuickScoreEntryProps> = ({
         </div>
 
         <div className="flex-1 min-h-0 overflow-auto">
-          {/* Front 9 */}
-          {showFront && (
-            <>
+          {sections.map(section => (
+            <React.Fragment key={section.short}>
               <div className="text-[10px] font-semibold text-muted-foreground px-2 py-1 bg-muted/30">
-                {trs("IDA (1-9)")}
+                {section.title}
               </div>
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(h => (
+              {section.holes.map(h => (
                 <HoleRow
                   key={h}
                   holeNumber={h}
@@ -350,44 +341,17 @@ export const QuickScoreEntry: React.FC<QuickScoreEntryProps> = ({
                 />
               ))}
               <div className="text-right text-xs font-medium px-3 py-1 bg-muted/20 border-b">
-                OUT: <span className="text-primary font-bold">{frontTotal}</span>
+                {section.short}: <span className="text-primary font-bold">{section.total || '-'}</span>
               </div>
-            </>
-          )}
-
-          {/* Back 9 */}
-          {showBack && (
-            <>
-              <div className="text-[10px] font-semibold text-muted-foreground px-2 py-1 bg-muted/30">
-                {trs("VUELTA (10-18)")}
-              </div>
-              {[10, 11, 12, 13, 14, 15, 16, 17, 18].map(h => (
-                <HoleRow
-                  key={h}
-                  holeNumber={h}
-                  par={getPar(h)}
-                  strokes={scores[h]?.strokes || getPar(h)}
-                  putts={scores[h]?.putts ?? 2}
-                  isConfirmed={isHoleConfirmed(h)}
-                  isHighlighted={isHoleHighlighted(h)}
-                  onStrokesChange={(v) => handleStrokesChange(h, v)}
-                  onPuttsChange={(v) => handlePuttsChange(h, v)}
-                  onConfirm={() => handleConfirmHole(h)}
-                  saving={saving}
-                />
-              ))}
-              <div className="text-right text-xs font-medium px-3 py-1 bg-muted/20">
-                IN: <span className="text-primary font-bold">{backTotal}</span>
-              </div>
-            </>
-          )}
+            </React.Fragment>
+          ))}
 
           {/* Total */}
-          {showFront && showBack && (
+          {!isNineHole && (
             <div className="text-center text-sm font-bold py-2 border-t bg-card">
               Total: <span className="text-primary">
-                {typeof frontTotal === 'number' && typeof backTotal === 'number'
-                  ? frontTotal + backTotal
+                {sections.every(section => section.total > 0)
+                  ? sections.reduce((sum, section) => sum + section.total, 0)
                   : '-'}
               </span>
             </div>

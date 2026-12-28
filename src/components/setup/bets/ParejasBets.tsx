@@ -59,6 +59,7 @@ interface ParejasBetsProps {
   onToggleSection: (section: string, open: boolean) => void;
   onUpdateBet: <K extends keyof BetConfig>(betType: K, updates: Partial<BetConfig[K]>) => void;
   onUpdateConfig: (config: BetConfig) => void;
+  startingHole?: 1 | 10;
   getStrokesForLocalPair?: (localIdA: string, localIdB: string) => number;
   getLocalPairStrokeState?: (localIdA: string, localIdB: string) => { strokes: number; hasExplicitOverride: boolean };
 }
@@ -72,6 +73,7 @@ export const ParejasBets: React.FC<ParejasBetsProps> = ({
   onUpdateConfig,
   getStrokesForLocalPair,
   getLocalPairStrokeState,
+  startingHole = 1,
 }) => {
   const { profile } = useAuth();
   const playerOptions = useMemo(
@@ -816,7 +818,7 @@ export const ParejasBets: React.FC<ParejasBetsProps> = ({
         ) : (
           <>
             {config.vegasBets!.map((bet, idx) => (
-              <VegasBetCard key={bet.id} index={idx} bet={bet} players={players} playerOptions={vegasOptions}
+              <VegasBetCard key={bet.id} startingHole={startingHole} index={idx} bet={bet} players={players} playerOptions={vegasOptions}
                 bilateralHandicaps={config.bilateralHandicaps}
                 getStrokesForLocalPair={getStrokesForLocalPair}
                 getLocalPairStrokeState={getLocalPairStrokeState}
@@ -2283,6 +2285,7 @@ const SixesBetCard: React.FC<{
 /* ─── Vegas Bet Card ─── */
 const VegasBetCard: React.FC<{
   index: number;
+  startingHole: 1 | 10;
   bet: VegasBetInstance;
   players: Player[];
   playerOptions: { value: string; label: string }[];
@@ -2291,7 +2294,7 @@ const VegasBetCard: React.FC<{
   bilateralHandicaps?: BilateralHandicap[];
   getStrokesForLocalPair?: (localIdA: string, localIdB: string) => number;
   getLocalPairStrokeState?: (localIdA: string, localIdB: string) => { strokes: number; hasExplicitOverride: boolean };
-}> = ({ index, bet, players, playerOptions, onUpdate, onRemove, bilateralHandicaps, getStrokesForLocalPair, getLocalPairStrokeState }) => (
+}> = ({ index, startingHole, bet, players, playerOptions, onUpdate, onRemove, bilateralHandicaps, getStrokesForLocalPair, getLocalPairStrokeState }) => (
   <div className={cn('space-y-3 p-3 rounded-lg', index > 0 ? 'border-t border-border mt-4 pt-4' : 'bg-muted/30')}>
     <div className="flex items-center justify-between">
       <Label className="text-xs font-medium">Vegas {index + 1}</Label>
@@ -2339,12 +2342,12 @@ const VegasBetCard: React.FC<{
     {bet.useSegmentAmounts && bet.variant === 'fixed' && (
       <div className="space-y-2 p-2 bg-muted/30 rounded-lg">
         <AmountInput
-          label="Front 9 · H1–9"
+          label={startingHole === 10 ? 'Front 9 · H10–18' : 'Front 9 · H1–9'}
           value={bet.frontAmount ?? bet.valuePerPoint}
           onChange={(v) => onUpdate({ frontAmount: v })}
         />
         <AmountInput
-          label="Back 9 · H10–18"
+          label={startingHole === 10 ? 'Back 9 · H1–9' : 'Back 9 · H10–18'}
           value={bet.backAmount ?? bet.valuePerPoint}
           onChange={(v) => onUpdate({ backAmount: v })}
         />

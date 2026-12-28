@@ -3,7 +3,7 @@
  * Each loser pays the winner per skin won. In acumulados mode, ties carry over.
  */
 import { Player, PlayerScore, BetConfig, GolfCourse } from '@/types/golf';
-import { calculateStrokesPerHole } from '../handicapUtils';
+import { calculateStrokesPerHole, getNineHoles } from '../handicapUtils';
 import { BetSummary, groupPlayersByGroup, resolveParticipantsForGroup } from './shared';
 import { resolveConfigForGroup } from '../groupBetOverrides';
 
@@ -11,7 +11,8 @@ export const calculateSkinsGrupalBets = (
   players: Player[],
   scores: Map<string, PlayerScore[]>,
   config: BetConfig,
-  course: GolfCourse
+  course: GolfCourse,
+  startingHole: 1 | 10 = 1
 ): BetSummary[] => {
   if (!config.skinsGrupal?.enabled || players.length < 2) return [];
 
@@ -45,8 +46,7 @@ export const calculateSkinsGrupalBets = (
       return score.strokes - (strokesPerHole[holeNum - 1] || 0);
     };
 
-    const frontHoles = Array.from({ length: 9 }, (_, i) => i + 1);
-    const backHoles = Array.from({ length: 9 }, (_, i) => i + 10);
+    const { front: frontHoles, back: backHoles } = getNineHoles(startingHole);
 
     const processSegment = (
       holes: number[],

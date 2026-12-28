@@ -6,6 +6,7 @@ import i18n from '@/i18n';
 import { cn } from '@/lib/utils';
 import { parseLocalDate } from '@/lib/dateUtils';
 import { GolfCourse } from '@/types/golf';
+import { getSegmentHoleRanges } from '@/lib/handicapUtils';
 import { formatPlayerName } from '@/lib/playerInput';
 
 interface PlayerScoreData {
@@ -43,6 +44,7 @@ interface HistoricalScorecardProps {
   teeColor: string;
   date: string;
   roundHoles?: 9 | 18;
+  startingHole?: 1 | 10;
 }
 
 export const HistoricalScorecard: React.FC<HistoricalScorecardProps> = ({
@@ -51,6 +53,7 @@ export const HistoricalScorecard: React.FC<HistoricalScorecardProps> = ({
   teeColor,
   date,
   roundHoles = 18,
+  startingHole = 1,
 }) => {
 
   const getPlayerScoreForHole = (player: PlayerScoreData, holeNumber: number): number => {
@@ -102,8 +105,10 @@ export const HistoricalScorecard: React.FC<HistoricalScorecardProps> = ({
     return num;
   };
 
-  const frontNine = course.holes.slice(0, 9);
-  const backNine = course.holes.slice(9, 18);
+  // Front = first nine played, same order as the live scorecard
+  const nines = getSegmentHoleRanges(startingHole);
+  const frontNine = course.holes.slice(nines.front[0] - 1, nines.front[1]);
+  const backNine = course.holes.slice(nines.back[0] - 1, nines.back[1]);
   const frontPar = frontNine.reduce((sum, h) => sum + h.par, 0);
   const backPar = backNine.reduce((sum, h) => sum + h.par, 0);
 
@@ -169,7 +174,7 @@ export const HistoricalScorecard: React.FC<HistoricalScorecardProps> = ({
                   );
                 })}
                 <td className="text-center px-1 py-1.5 font-semibold bg-muted/30">
-                  {getPlayerTotal(player, 1, 9) || '-'}
+                  {getPlayerTotal(player, ...nines.front) || '-'}
                 </td>
               </tr>
             ))}
@@ -210,8 +215,8 @@ export const HistoricalScorecard: React.FC<HistoricalScorecardProps> = ({
               </thead>
               <tbody>
                 {players.map(player => {
-                  const frontTotal = getPlayerTotal(player, 1, 9);
-                  const backTotal = getPlayerTotal(player, 10, 18);
+                  const frontTotal = getPlayerTotal(player, ...nines.front);
+                  const backTotal = getPlayerTotal(player, ...nines.back);
                   return (
                     <tr key={player.playerId} className="border-t border-border/50">
                       <td className="px-1 py-1 sticky left-0 bg-card">
