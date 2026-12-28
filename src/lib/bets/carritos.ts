@@ -2,7 +2,7 @@
  * Carritos (Team Bets) Calculator — lowball/highball/combined/all with 50/50 settlement
  */
 import { Player, PlayerScore, BetConfig, GolfCourse } from '@/types/golf';
-import { calculateStrokesPerHole, calculateStrokesPerHoleWithHalf } from '../handicapUtils';
+import { calculateStrokesPerHole, calculateStrokesPerHoleWithHalf, getNineHoles } from '../handicapUtils';
 import { BetSummary } from './shared';
 import { computeCarritosStrokesResult, getCarritosStrokesPaidSegments } from './carritosStrokes';
 
@@ -11,6 +11,7 @@ export const calculateCarritosBets = (
   scores: Map<string, PlayerScore[]>,
   config: BetConfig,
   course: GolfCourse,
+  startingHole: 1 | 10 = 1,
 ): BetSummary[] => {
   if (!config.carritos.enabled) return [];
   const summaries: BetSummary[] = [];
@@ -98,6 +99,7 @@ export const calculateCarritosBets = (
         handicaps,
         handicapConfig: cfg.handicapConfig,
         course,
+        startingHole,
         confirmedScores: scores,
         roundHoles: config.roundHoles,
         frontAmount: cfg.frontAmount,
@@ -196,8 +198,7 @@ export const calculateCarritosBets = (
       return { pA, pB };
     };
 
-    const frontHoles = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-    const backHoles = [10, 11, 12, 13, 14, 15, 16, 17, 18];
+    const { front: frontHoles, back: backHoles } = getNineHoles(startingHole);
     const front = calcSegment(frontHoles);
     const back = calcSegment(backHoles);
     const totalPtsA = front.pA + back.pA;

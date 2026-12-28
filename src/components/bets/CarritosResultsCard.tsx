@@ -13,6 +13,7 @@ import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { formatPlayerName, disambiguateInitials, disambiguateShortNames } from '@/lib/playerInput';
 import { Users, XCircle, CheckCircle, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { getNineHoles } from '@/lib/handicapUtils';
 
 
 const TeamHoleGrid: React.FC<{
@@ -148,6 +149,7 @@ interface CarritosResultsCardProps {
   basePlayerId?: string;
   title?: string;
   roundHoles?: 9 | 18;
+  startingHole?: 1 | 10;
   onCancel?: () => void;
   isDisabled?: boolean;
   onToggleDisabled?: () => void;
@@ -156,7 +158,7 @@ interface CarritosResultsCardProps {
   amountsHidden?: boolean;
 }
 
-const CarritosResultsCard: React.FC<CarritosResultsCardProps> = ({ results, players, basePlayerId, title: titleProp, roundHoles = 18, onCancel, isDisabled, onToggleDisabled, teamHandicaps, handicapConfig, amountsHidden = false }) => {
+const CarritosResultsCard: React.FC<CarritosResultsCardProps> = ({ results, players, basePlayerId, title: titleProp, roundHoles = 18, startingHole = 1, onCancel, isDisabled, onToggleDisabled, teamHandicaps, handicapConfig, amountsHidden = false }) => {
   const { t } = useTranslation();
   const isStrokes = results.method === 'strokes';
   const title = titleProp ?? (isStrokes ? trs("Medal por Parejas") : 'Carritos (Equipos)');
@@ -165,6 +167,7 @@ const CarritosResultsCard: React.FC<CarritosResultsCardProps> = ({ results, play
     amountsHidden ? '••••' : `${value >= 0 ? '+$' : '-$'}${fmtMoney(Math.abs(value))}`;
 
   const isNineHole = roundHoles === 9;
+  const nines = getNineHoles(startingHole);
 
   const getPlayer = (id: string) => players.find(p => p.id === id);
   const disambiguatedAbbrsCarritos = useMemo(() => disambiguateInitials(players), [players]);
@@ -487,7 +490,7 @@ const CarritosResultsCard: React.FC<CarritosResultsCardProps> = ({ results, play
             </div>
             <div className="grid grid-cols-9 gap-1">
                 {baseNetByHoleFront.map((net, idx) => {
-                const hole = idx + 1;
+                const hole = nines.front[idx];
                 const detail = baseHoleDetailsFront[idx];
 
                 const pill = (
@@ -566,7 +569,7 @@ const CarritosResultsCard: React.FC<CarritosResultsCardProps> = ({ results, play
             </div>
             <div className="grid grid-cols-9 gap-1">
                 {baseNetByHoleBack.map((net, idx) => {
-                const hole = idx + 10;
+                const hole = nines.back[idx];
                 const detail = baseHoleDetailsBack[idx];
 
                 const pill = (

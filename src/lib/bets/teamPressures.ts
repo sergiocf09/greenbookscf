@@ -6,7 +6,7 @@ import { calculateStrokesPerHole, getSegmentHoleRanges } from '../handicapUtils'
 import { detectScoreBasedMarkers, mergeMarkers } from '../scoreDetection';
 import { devLog } from '../logger';
 import { fmtMoney } from '../formatMoney';
-import { BetSummary } from './shared';
+import { BetSummary, sortHolesByPlayOrder } from './shared';
 import { collectStandardManchaHits, collectGenericManchaHits } from './manchas';
 
 /**
@@ -183,7 +183,7 @@ export const calculateTeamPressuresBets = (
 
       let oyesesMoney = 0;
       if (bet.oyesesConfig?.enabled) {
-        const par3Holes = course.holes.filter(h => h.par === 3).map(h => h.number);
+        const par3Holes = sortHolesByPlayOrder(course.holes.filter(h => h.par === 3).map(h => h.number), startingHole);
         const modality = bet.oyesesConfig.modality || 'acumulados';
         const valuePerOyes = bet.oyesesConfig.valuePerOyes || 25;
         let oyesWinsA = 0, oyesWinsB = 0, accumulated = 0;
@@ -296,7 +296,7 @@ export const calculateTeamPressuresBets = (
     // Team Oyeses sub-modality
     let oyesesMoney = 0;
     if (bet.oyesesConfig?.enabled) {
-      const par3Holes = course.holes.filter(h => h.par === 3).map(h => h.number);
+      const par3Holes = sortHolesByPlayOrder(course.holes.filter(h => h.par === 3).map(h => h.number), startingHole);
       const modality = bet.oyesesConfig.modality || 'acumulados';
       const valuePerOyes = bet.oyesesConfig.valuePerOyes || 25;
       let oyesWinsA = 0, oyesWinsB = 0, accumulated = 0;

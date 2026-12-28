@@ -115,12 +115,15 @@ export const VegasResultsCard: React.FC<VegasResultsCardProps> = ({
     );
   }
 
+  // Front = first nine played (10-18 when the round starts at hole 10), as in the engine
+  const isFrontHole = (h: number) => (h >= 10) === (startingHole === 10);
+
   const getSetAccum = (sr: typeof setResults[0]) => {
     const myTeam1 = isTeam1(sr);
     let front = 0, back = 0;
     sr.holeDetails.forEach(hd => {
       const d = myTeam1 ? hd.diff : -hd.diff;
-      if (hd.holeNumber <= 9) front += d;
+      if (isFrontHole(hd.holeNumber)) front += d;
       else back += d;
     });
     return { front, back, total: front + back };
@@ -343,14 +346,14 @@ export const VegasResultsCard: React.FC<VegasResultsCardProps> = ({
                       </div>
                       <div className={cn('grid gap-1', 'grid-cols-9')}>
                         {/* Front 9 */}
-                        {sr.holeDetails.filter(hd => hd.holeNumber <= 9).map(hd => {
+                        {sr.holeDetails.filter(hd => isFrontHole(hd.holeNumber)).map(hd => {
                           const myDiff = myT1 ? hd.diff : -hd.diff;
                           return renderHolePill(hd, myDiff, myT1, myTeam, rivalTeam, getShortName, vegasConfig);
                         })}
                       </div>
-                      {sr.holeDetails.some(hd => hd.holeNumber > 9) && (
+                      {sr.holeDetails.some(hd => !isFrontHole(hd.holeNumber)) && (
                         <div className="grid grid-cols-9 gap-1 mt-1">
-                          {sr.holeDetails.filter(hd => hd.holeNumber > 9).map(hd => {
+                          {sr.holeDetails.filter(hd => !isFrontHole(hd.holeNumber)).map(hd => {
                             const myDiff = myT1 ? hd.diff : -hd.diff;
                             return renderHolePill(hd, myDiff, myT1, myTeam, rivalTeam, getShortName, vegasConfig);
                           })}

@@ -105,6 +105,13 @@ export const getSegmentHoleRanges = (
   };
 };
 
+/** Hole numbers of each nine in play order: front = first nine played. */
+export const getNineHoles = (startingHole: 1 | 10 = 1): { front: number[]; back: number[] } => {
+  const ranges = getSegmentHoleRanges(startingHole);
+  const list = (first: number) => Array.from({ length: 9 }, (_, i) => first + i);
+  return { front: list(ranges.front[0]), back: list(ranges.back[0]) };
+};
+
 /**
  * Calculate net score for a hole
  */

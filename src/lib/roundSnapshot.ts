@@ -119,6 +119,8 @@ export interface SnapshotMeta {
   schemaVersion: number;     // 1 = original, 3 = current (V3 with integrity guarantees)
   betConfigVersion?: number; // Version of the BetConfig schema used at close time (for future migrations)
   createdBy?: string | null; // organizer profileId
+  /** Carritos front/back were settled in play order. Absent = settled as holes 1-9 / 10-18. */
+  carritosByPlayOrder?: boolean;
   integrityChecks?: {        // Results of pre-write integrity validation
     symmetryOk: boolean;
     zeroSumOk: boolean;
@@ -520,6 +522,7 @@ export function generateRoundSnapshot(
       schemaVersion: 3,
       betConfigVersion: 1,
       createdBy: undefined,
+      carritosByPlayOrder: true,
       integrityChecks: {
         symmetryOk: integrityResult.symmetryOk,
         zeroSumOk: integrityResult.zeroSumOk,

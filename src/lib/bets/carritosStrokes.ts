@@ -12,7 +12,8 @@
  *    A hole missing any confirmed score is skipped for both teams.
  *  - Net = gross − strokes received, using Math.floor(hcp) and
  *    calculateStrokesPerHole (no startingHole), same as dashboard Carritos.
- *  - Segments: Front = 1-9, Back = 10-18, Total = Front + Back.
+ *  - Segments follow play order: Front = first nine played (10-18 when the
+ *    round starts at hole 10), Back = second nine, Total = Front + Back.
  *    Lowest accumulated total wins; a tie means the segment is not paid.
  *    9-hole rounds: only Front exists (Back/Total are 0 and never paid).
  *  - Half stroke (handicapConfig.slidingHalfPointMode === 'halfPoint' and a
@@ -22,7 +23,7 @@
  *  - Payment: same as Carritos — each loser pays amount/2 to each winner.
  */
 import { GolfCourse, PlayerScore } from '@/types/golf';
-import { calculateStrokesPerHole, calculateStrokesPerHoleWithHalf } from '../handicapUtils';
+import { calculateStrokesPerHole, calculateStrokesPerHoleWithHalf, getNineHoles } from '../handicapUtils';
 
 export type CarritosScoringType = 'lowBall' | 'highBall' | 'combined' | 'all';
 export type CarritosSegmentWinner = 'A' | 'B' | 'tie';
@@ -50,6 +51,8 @@ export interface CarritosStrokesInput {
   handicaps: Record<string, number>;
   handicapConfig?: { mode?: string; slidingHalfPointMode?: 'halfPoint' | 'roundDown' };
   course: GolfCourse;
+  /** Hole the round starts from; decides which nine is Front. Default 1. */
+  startingHole?: 1 | 10;
   /** Scores per player id; only entries with confirmed === true count. */
   confirmedScores: Map<string, PlayerScore[]>;
   roundHoles?: 9 | 18;
@@ -62,8 +65,8 @@ export interface CarritosStrokesResult {
   method: 'strokes';
   /** Effective modality ('all' becomes 'combined'). */
   scoringType: 'lowBall' | 'highBall' | 'combined';
-  holeDetailsFront: Array<CarritosStrokesHoleDetail | null>; // holes 1-9
-  holeDetailsBack: Array<CarritosStrokesHoleDetail | null>;  // holes 10-18
+  holeDetailsFront: Array<CarritosStrokesHoleDetail | null>; // first nine played
+  holeDetailsBack: Array<CarritosStrokesHoleDetail | null>;  // second nine played
   scoreAFront: number; scoreBFront: number;
   scoreABack: number; scoreBBack: number;
   scoreATotal: number; scoreBTotal: number;
@@ -78,9 +81,6 @@ export interface CarritosStrokesResult {
   halfStrokeHole: number | null;
   halfPlayerId: string | null;
 }
-
-const FRONT_HOLES = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-const BACK_HOLES = [10, 11, 12, 13, 14, 15, 16, 17, 18];
 
 const winnerOf = (a: number, b: number): CarritosSegmentWinner => (a < b ? 'A' : b < a ? 'B' : 'tie');
 const moneyFor = (w: CarritosSegmentWinner, amount: number): number =>
@@ -165,8 +165,9 @@ export const computeCarritosStrokesResult = (input: CarritosStrokesInput): Carri
   const sum = (details: Array<CarritosStrokesHoleDetail | null>) =>
     details.reduce((acc, d) => (d ? { a: acc.a + d.teamScoreA, b: acc.b + d.teamScoreB } : acc), { a: 0, b: 0 });
 
-  const holeDetailsFront = FRONT_HOLES.map(holeDetail);
-  const holeDetailsBack = isNineHole ? BACK_HOLES.map(() => null) : BACK_HOLES.map(holeDetail);
+  const { front: frontHoles, back: backHoles } = getNineHoles(input.startingHole);
+  const holeDetailsFront = frontHoles.map(holeDetail);
+  const holeDetailsBack = isNineHole ? backHoles.map(() => null) : backHoles.map(holeDetail);
 
   const front = sum(holeDetailsFront);
   const back = sum(holeDetailsBack);

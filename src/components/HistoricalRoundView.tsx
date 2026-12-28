@@ -553,6 +553,7 @@ export const HistoricalRoundView: React.FC<HistoricalRoundViewProps> = ({
               course={course}
               confirmedHoles={confirmedHoles}
               startingHole={hasSnapshot && snapshot ? snapshot.startingHole : undefined}
+              carritosStartingHole={hasSnapshot && snapshot && !snapshot.meta?.carritosByPlayOrder ? 1 : undefined}
               playerGroups={[]}
               basePlayerId={profile?.id}
               getBilateralHandicapsForEngine={

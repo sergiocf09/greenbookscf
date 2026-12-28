@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { RoundHolesBadge } from '@/components/RoundHolesBadge';
 import { Player, PlayerScore, BetConfig, GolfCourse, MarkerState, markerInfo, BetOverride, CarritosTeamBet, BilateralHandicap, PlayerGroup } from '@/types/golf';
 import { SnapshotPlayerBalance, SnapshotLedgerEntry, SnapshotPairBreakdowns, SnapshotPairSegmentResults, snapshotLedgerToBetSummaries } from '@/lib/roundSnapshot';
-import { calculateStrokesPerHole, calculateStrokesPerHoleWithHalf } from '@/lib/handicapUtils';
+import { calculateStrokesPerHole, calculateStrokesPerHoleWithHalf, getNineHoles } from '@/lib/handicapUtils';
 import { resolveConfigForGroup } from '@/lib/groupBetOverrides';
 import { 
   calculateAllBets, 
@@ -99,6 +99,7 @@ import { calculateNinesBets } from '@/lib/bets/nines';
 import { calculateWolfBets } from '@/lib/bets/wolf';
 import { calculateSixesBets } from '@/lib/bets/sixes';
 import { calculateVegasBets } from '@/lib/bets/vegas';
+import { sortHolesByPlayOrder } from '@/lib/bets/shared';
 import { computeCarritosStrokesResult, getCarritosStrokesPaidSegments, type CarritosStrokesHoleDetail } from '@/lib/bets/carritosStrokes';
 import { collectStandardManchaHits, collectGenericManchaHits } from '@/lib/bets/manchas';
 
@@ -118,6 +119,8 @@ interface BetDashboardProps {
   onBetConfigChange?: (config: BetConfig) => void;
   onBetSummariesChange?: (summaries: BetSummary[]) => void;
   startingHole?: 1 | 10;
+  /** Rounds closed before Carritos followed play order keep the nines they were settled with. */
+  carritosStartingHole?: 1 | 10;
   playerGroups?: PlayerGroup[];
   getStrokesForLocalPair?: (localIdA: string, localIdB: string) => number;
   setStrokesForLocalPair?: (localIdA: string, localIdB: string, strokes: number) => Promise<boolean>;
@@ -146,6 +149,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
   onBetConfigChange,
   onBetSummariesChange,
   startingHole = 1,
+  carritosStartingHole = startingHole,
   playerGroups = [],
   getStrokesForLocalPair,
   setStrokesForLocalPair,
@@ -460,8 +464,8 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
       teamB: [string, string];
       scoringType: 'lowBall' | 'highBall' | 'combined' | 'all';
       // Net points by hole from Team A perspective (A points - B points). null = skipped (missing confirmation)
-      netByHoleFront: Array<number | null>; // holes 1-9
-      netByHoleBack: Array<number | null>; // holes 10-18
+      netByHoleFront: Array<number | null>; // first nine played
+      netByHoleBack: Array<number | null>; // second nine played
       holeDetailsFront: Array<{
         holeNumber: number;
          grossA1: number;
@@ -600,6 +604,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
           handicaps,
           handicapConfig,
           course,
+          startingHole: carritosStartingHole,
           confirmedScores,
           roundHoles: betConfig.roundHoles,
           frontAmount,
@@ -925,8 +930,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
         return { pointsA, pointsB, netByHole, details };
       };
       
-      const frontHoles = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-      const backHoles = [10, 11, 12, 13, 14, 15, 16, 17, 18];
+      const { front: frontHoles, back: backHoles } = getNineHoles(carritosStartingHole);
       
       const frontPoints = calculatePointsForHoles(frontHoles);
       const backPoints = calculatePointsForHoles(backHoles);
@@ -1027,7 +1031,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
     });
 
     return results;
-  }, [betConfig.carritos, betConfig.carritosTeams, betConfig.roundHoles, confirmedScores, players, course]);
+  }, [betConfig.carritos, betConfig.carritosTeams, betConfig.roundHoles, confirmedScores, players, course, carritosStartingHole]);
 
   // Emit combined bet summaries (bilateral + Carritos) to parent so closeScorecard
   // can include ALL bet results in the snapshot ledger. This is the single source of
@@ -2974,6 +2978,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
               basePlayerId={perspectivePlayerId}
               title={cardTitles[visibleIdx]}
               roundHoles={(betConfig.roundHoles ?? 18) as 9 | 18}
+              startingHole={carritosStartingHole}
               isDisabled={disabled}
               teamHandicaps={carritosTeamCfg?.teamHandicaps ?? effectiveBetConfig.carritos.teamHandicaps}
               handicapConfig={carritosTeamCfg?.handicapConfig ?? effectiveBetConfig.carritos.handicapConfig}
@@ -3043,6 +3048,9 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
         
         if (teamAPlayers.length < 2 || teamBPlayers.length < 2) return null;
         
+        // Front = first nine played (10-18 when the round starts at hole 10), as in the engine
+        const nineHoles = getNineHoles(startingHole);
+
         // Calculate hole-by-hole details like Carritos
         const getTeamPressureHoleDetails = () => {
           const teamA = resolvedTeamA;
@@ -3173,8 +3181,8 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
             };
           };
           
-          const frontDetails = Array.from({ length: 9 }, (_, i) => getHoleDetail(i + 1));
-          const backDetails = Array.from({ length: 9 }, (_, i) => getHoleDetail(i + 10));
+          const frontDetails = nineHoles.front.map(getHoleDetail);
+          const backDetails = nineHoles.back.map(getHoleDetail);
           
           // Opening threshold is auto-determined by scoring type
           const openingThreshold = scoringType === 'matchOnly' ? Infinity : (scoringType === 'lowBall' || scoringType === 'highBall') ? 2 : 3;
@@ -3359,7 +3367,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
                     // ── Build Oyeses detail ──
                     const oyesesDetail = (() => {
                       if (!bet.oyesesConfig?.enabled) return null;
-                      const par3Holes = course.holes.filter(h => h.par === 3).map(h => h.number);
+                      const par3Holes = sortHolesByPlayOrder(course.holes.filter(h => h.par === 3).map(h => h.number), startingHole);
                       const modality = bet.oyesesConfig.modality || 'acumulados';
                       const valuePerOyes = bet.oyesesConfig.valuePerOyes || 25;
                       type OyesWin = { holeNumber: number; winnerId: string; worth: number };
@@ -3825,7 +3833,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
                       }
                       
                       const renderMatchPill = (detail: typeof allDetails[0], idx: number) => {
-                        const holeNum = idx + 1;
+                        const holeNum = idx < 9 ? nineHoles.front[idx] : nineHoles.back[idx - 9];
                         const bal = cumBalances[idx];
                         const isAfterMatch = matchConcludedAt >= 0 && idx > matchConcludedAt;
                         const matchLabel = isAfterMatch ? '–' : bal === 0 ? 'E' : bal > 0 ? `${bal}Up` : `${Math.abs(bal)}Dn`;
@@ -3879,13 +3887,13 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
                       return (
                         <>
                           <div className="space-y-1">
-                            <span className="text-xs font-medium">1–9</span>
+                            <span className="text-xs font-medium">{nineHoles.front[0]}–{nineHoles.front[8]}</span>
                             <div className="grid grid-cols-9 gap-1">
                               {allDetails.slice(0, 9).map((d, i) => renderMatchPill(d, i))}
                             </div>
                           </div>
                           <div className="space-y-1">
-                            <span className="text-xs font-medium">10–18</span>
+                            <span className="text-xs font-medium">{nineHoles.back[0]}–{nineHoles.back[8]}</span>
                             <div className="grid grid-cols-9 gap-1">
                               {allDetails.slice(9, 18).map((d, i) => renderMatchPill(d, i + 9))}
                             </div>
@@ -3918,7 +3926,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
                       </div>
                       <div className="grid grid-cols-9 gap-1">
                           {displayFrontDetails.map((detail, idx) => {
-                            const holeNum = idx + 1;
+                            const holeNum = nineHoles.front[idx];
                             const runningBalance = displayFrontBalances[idx];
                             const snapshot = displayFrontSnapshots[idx] || [];
                             const pressureDisplay = formatBetsDisplay(snapshot);
@@ -4014,7 +4022,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
                       </div>
                       <div className="grid grid-cols-9 gap-1">
                           {displayBackDetails.map((detail, idx) => {
-                            const holeNum = idx + 10;
+                            const holeNum = nineHoles.back[idx];
                             const snapshot = displayBackSnapshots[idx] || [];
                             const pressureDisplay = formatBetsDisplay(snapshot);
                             const snapshotSum = snapshot.reduce((a, b) => a + b, 0);

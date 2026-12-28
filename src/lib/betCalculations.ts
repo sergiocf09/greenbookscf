@@ -153,7 +153,7 @@ export const calculateAllBets = (
     ...calculateSideBets(players, config),
     ...calculateStablefordBets(players, scores, config, course),
     ...calculateTeamPressuresBets(players, scores, config, course, startingHole),
-    ...calculateCarritosBets(players, scores, config, course),
+    ...calculateCarritosBets(players, scores, config, course, startingHole),
     ...calculateSkinsGrupalBets(players, scores, config, course),
   ];
   
