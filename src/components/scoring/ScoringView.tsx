@@ -12,7 +12,9 @@ import { ZoologicoDialog } from '@/components/scoring/ZoologicoDialog';
 import { WolfDecisionPanel } from '@/components/bets/WolfDecisionPanel';
 import { SixesActiveBadge } from '@/components/bets/SixesActiveBadge';
 
-import { calculateWolfBets, resolveWolfHole } from '@/lib/bets/wolf';
+import { calculateWolfBets, getWolfRedemptionHole, resolveWolfHole } from '@/lib/bets/wolf';
+import { playOrderIndex } from '@/lib/bets/shared';
+import { getNineHoles } from '@/lib/handicapUtils';
 import { Button } from '@/components/ui/button';
 import { Check, CheckCircle2, DollarSign, Target, AlertTriangle } from 'lucide-react';
 
@@ -69,7 +71,7 @@ const HoleNavigationBar: React.FC<{
 
   return (
     <div ref={containerRef} className="flex gap-1 overflow-x-auto pb-2 pt-1">
-      {activeHoles.map(hole => {
+      {activeHoles.map((hole, idx) => {
         const confirmed = isHoleConfirmedForDisplayGroup(hole);
         return (
           <button
@@ -79,7 +81,7 @@ const HoleNavigationBar: React.FC<{
             className={`min-w-[2rem] h-8 rounded-full text-sm font-medium transition-all relative
               ${currentHole === hole ? 'bg-primary text-primary-foreground scale-110' : 
                 confirmed ? 'bg-green-500/20 text-green-700 dark:text-green-400 ring-2 ring-green-500' : 'bg-muted text-muted-foreground hover:bg-muted/80'}
-              ${hole === 9 ? 'mr-2' : ''}`}
+              ${idx === 8 ? 'mr-2' : ''}`}
           >
             {hole}
           </button>
@@ -123,10 +125,9 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
   const { t } = useTranslation();
   const isNineHole = (betConfig?.roundHoles ?? 18) === 9;
   const activeHoles = useMemo(() => {
-    if (!isNineHole) return Array.from({ length: 18 }, (_, i) => i + 1);
-    return startingHole === 10
-      ? [10, 11, 12, 13, 14, 15, 16, 17, 18]
-      : [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    // Play order: 10-18 first when the round starts on hole 10
+    const { front, back } = getNineHoles(startingHole);
+    return isNineHole ? front : [...front, ...back];
   }, [isNineHole, startingHole]);
   const minHole = activeHoles[0];
   const maxHole = activeHoles[activeHoles.length - 1];
@@ -272,19 +273,19 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
         const wolfParticipants = wolfConfig?.participantIds ?? [];
         const wolfPlayerOrder = wolfConfig?.playerOrder ?? [];
         const regularWolfPlayerId = wolfPlayerOrder.length > 0
-          ? wolfPlayerOrder[(currentHole - 1) % wolfPlayerOrder.length]
+          ? wolfPlayerOrder[playOrderIndex(currentHole, startingHole) % wolfPlayerOrder.length]
           : wolfParticipants.length > 0
-            ? wolfParticipants[(currentHole - 1) % wolfParticipants.length]
-            : displayPlayers[(currentHole - 1) % displayPlayers.length]?.id ?? '';
+            ? wolfParticipants[playOrderIndex(currentHole, startingHole) % wolfParticipants.length]
+            : displayPlayers[playOrderIndex(currentHole, startingHole) % displayPlayers.length]?.id ?? '';
         
-        // Hole 18 Redemption: identify biggest loser as candidate (optional)
-        const isRedemptionHole = currentHole === 18 && betConfig?.wolfSetup?.hole18Redemption;
+        // Last-hole redemption (18, or 9 when starting on hole 10): identify biggest loser as candidate (optional)
+        const isRedemptionHole = currentHole === getWolfRedemptionHole(startingHole, isNineHole ? 9 : 18) && betConfig?.wolfSetup?.hole18Redemption;
         let redemptionCandidateId: string | null = null;
         let redemptionCandidateLoss = 0;
         if (isRedemptionHole && wolfHoleStates) {
           const pnl = new Map<string, number>();
           players.filter(p => !wolfParticipants.length || wolfParticipants.includes(p.id)).forEach(p => pnl.set(p.id, 0));
-          calculateWolfBets(players, wolfConfig, wolfHoleStates.filter(s => s.holeNumber <= 17), scores, course, startingHole).forEach(bet => {
+          calculateWolfBets(players, wolfConfig, wolfHoleStates.filter(s => playOrderIndex(s.holeNumber, startingHole) < playOrderIndex(currentHole, startingHole)), scores, course, startingHole).forEach(bet => {
             pnl.set(bet.playerId, (pnl.get(bet.playerId) ?? 0) + bet.amount);
           });
           const sorted = [...pnl.entries()].sort((a, b) => a[1] - b[1]);
@@ -312,6 +313,7 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
           <WolfDecisionPanel
             key={`wolf-${currentHole}`}
             holeNumber={currentHole}
+            startingHole={startingHole}
             players={displayPlayers}
             wolfPlayerId={effectiveWolfId}
             holeState={existingState ?? null}

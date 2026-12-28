@@ -1,15 +1,34 @@
 import { Player, PlayerScore, GolfCourse, WolfConfig, WolfHoleState, WolfHoleDetail, WolfSetupConfig } from '@/types/golf';
-import { BetSummary } from './shared';
+import { BetSummary, playOrderIndex } from './shared';
 import { calculateStrokesPerHole } from '../handicapUtils';
 
-// Rotación: jugador en posición (holeNumber-1) % players.length es el Wolf
-export const getWolfPlayerId = (
-  holeNumber: number, players: Player[], playerOrder?: string[]
-): string => {
-  if (playerOrder && playerOrder.length > 0) {
-    return playerOrder[(holeNumber - 1) % playerOrder.length];
+type StartingHole = 1 | 10;
+
+/** Hole where the recovery bet is offered: the last one played (9 when an 18-hole round starts on hole 10). */
+export const getWolfRedemptionHole = (startingHole: StartingHole = 1, roundHoles: 9 | 18 = 18): number =>
+  startingHole === 10 && roundHoles === 18 ? 9 : 18;
+
+/** Consecutive ties right before a hole, in play order (starting on hole 10, hole 18 comes before hole 1). */
+export const countWolfCarry = (
+  holeNumber: number, isTied: (hole: number) => boolean, startingHole: StartingHole = 1
+): number => {
+  let carry = 0;
+  for (let i = playOrderIndex(holeNumber, startingHole) - 1; i >= 0; i--) {
+    if (!isTied(((i + startingHole - 1) % 18) + 1)) break;
+    carry++;
   }
-  return players[(holeNumber - 1) % players.length].id;
+  return carry;
+};
+
+// Rotación: el primer hoyo JUGADO le toca al primero de la lista
+export const getWolfPlayerId = (
+  holeNumber: number, players: Player[], playerOrder?: string[], startingHole: StartingHole = 1
+): string => {
+  const turn = playOrderIndex(holeNumber, startingHole);
+  if (playerOrder && playerOrder.length > 0) {
+    return playerOrder[turn % playerOrder.length];
+  }
+  return players[turn % players.length].id;
 };
 
 // Build a handicap overrides map from config
@@ -226,10 +245,14 @@ export const computeAmountPerPair = (
   return hv / Math.min(nWolfTeam, nRivalTeam);
 };
 
-/** H18 all-in transfers twice the loss, with partner OR solo, without carry. */
-export const computeWolfStateHoleValue = (config: WolfConfig, state: WolfHoleState): number =>
+/** All-in is only offered on the last hole played: 18, or 9 when the round starts on hole 10. */
+const isAllInHole = (holeNumber: number, startingHole: StartingHole): boolean =>
+  holeNumber === 18 || (startingHole === 10 && holeNumber === 9);
+
+/** Last-hole all-in transfers twice the loss, with partner OR solo, without carry. */
+export const computeWolfStateHoleValue = (config: WolfConfig, state: WolfHoleState, startingHole: StartingHole = 1): number =>
   state.redemptionMode === 'all_in'
-    ? Math.abs(state.allInAmount ?? 0) * (state.holeNumber === 18 || state.wentSolo ? 2 : 1)
+    ? Math.abs(state.allInAmount ?? 0) * (isAllInHole(state.holeNumber, startingHole) || state.wentSolo ? 2 : 1)
     : computeEffectiveHoleValue(config, state.carryoverHoles ?? 0, state.wentSolo);
 
 /** Recompute carry from the LIVE result of previous holes (stored results may be stale). */
@@ -247,10 +270,9 @@ const withLiveCarry = (
     live.set(s.holeNumber, r.winner === 'wolf' ? 'won' : r.winner === 'rival' ? 'lost' : 'tied');
   }
   return holeStates.map(s => {
-    let carry = 0;
-    if (config.carryover && s.redemptionMode !== 'all_in') {
-      for (let h = s.holeNumber - 1; h >= 1 && live.get(h) === 'tied'; h--) carry++;
-    }
+    const carry = config.carryover && s.redemptionMode !== 'all_in'
+      ? countWolfCarry(s.holeNumber, h => live.get(h) === 'tied', startingHole)
+      : 0;
     return carry === (s.carryoverHoles ?? 0) ? s : { ...s, carryoverHoles: carry };
   });
 };
@@ -265,7 +287,7 @@ export const calculateWolfBets = (
   const participantIdSet = new Set(participantPlayers.map(p => p.id));
   const summaries: BetSummary[] = [];
   [...withLiveCarry(players, config, holeStates, scores, course, startingHole)]
-    .sort((a, b) => a.holeNumber - b.holeNumber)
+    .sort((a, b) => playOrderIndex(a.holeNumber, startingHole) - playOrderIndex(b.holeNumber, startingHole))
     .forEach(state => {
       const wolfTeam = [state.wolfPlayerId, ...state.partnerIds];
       const rivalTeamIds = participantPlayers.filter(p => !wolfTeam.includes(p.id)).map(p => p.id);
@@ -284,7 +306,7 @@ export const calculateWolfBets = (
       const validWinners = winners.filter(id => participantIdSet.has(id));
       const validLosers = losers.filter(id => participantIdSet.has(id));
       const isAllIn = state.redemptionMode === 'all_in';
-      const effectiveHV = computeWolfStateHoleValue(config, state);
+      const effectiveHV = computeWolfStateHoleValue(config, state, startingHole);
       const nW = validWinners.length;
       const nL = validLosers.length;
       const amountPerPair = isAllIn
@@ -293,7 +315,7 @@ export const calculateWolfBets = (
       const desc = state.wentSolo
         ? (isAllIn ? `Loba All-in Solo · H${state.holeNumber}` : `Loba Sola ×2 · H${state.holeNumber}`)
         : (isAllIn ? `Loba All-in · H${state.holeNumber}` : `La Loba · H${state.holeNumber}`);
-      const roundAllIn = isAllIn && state.holeNumber === 18 && nW > 0 && nL > 0;
+      const roundAllIn = isAllIn && isAllInHole(state.holeNumber, startingHole) && nW > 0 && nL > 0;
       const totalCents = Math.round(effectiveHV * 100);
       // Split each winner's share first; distribute remaining cents across
       // losers so partnered winners recover X each and the ledger sums to zero.
@@ -316,7 +338,7 @@ export const buildWolfHoleDetails = (
 ): WolfHoleDetail[] => {
   const participantPlayers = getParticipantPlayers(players, config);
   const overrides = buildHandicapOverrides(config);
-  return [...withLiveCarry(players, config, holeStates, scores, course, startingHole)].sort((a, b) => a.holeNumber - b.holeNumber).map(state => {
+  return [...withLiveCarry(players, config, holeStates, scores, course, startingHole)].sort((a, b) => playOrderIndex(a.holeNumber, startingHole) - playOrderIndex(b.holeNumber, startingHole)).map(state => {
     const wolfTeam  = [state.wolfPlayerId, ...state.partnerIds];
     const rivalTeam = participantPlayers.filter(p => !wolfTeam.includes(p.id));
     const isLoneWolf = wolfTeam.length === 1 && rivalTeam.length > 1;
@@ -374,7 +396,7 @@ export const buildWolfHoleDetails = (
       // All-in H18: el total en juego ya es el déficit duplicado y se reparte
       // solo entre los integrantes del lado Loba.
       effectiveAmount: state.redemptionMode === 'all_in'
-        ? computeWolfStateHoleValue(config, state) / Math.max(wolfTeam.length, 1)
+        ? computeWolfStateHoleValue(config, state, startingHole) / Math.max(wolfTeam.length, 1)
         : computeAmountPerPair(config, state.carryoverHoles ?? 0, state.wentSolo, wolfTeam.length, rivalTeam.length) * Math.max(rivalTeam.length, 1),
       carryoverHoles: state.carryoverHoles,
       scoresByPlayer,

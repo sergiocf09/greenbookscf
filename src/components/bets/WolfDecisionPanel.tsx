@@ -22,13 +22,14 @@ interface WolfDecisionPanelProps {
   redemptionCandidateId?: string;
   redemptionCandidateLoss?: number;
   regularWolfPlayerId?: string;
+  startingHole?: 1 | 10;
 }
 
 const timingLabels: Record<string, string> = { A: 'Antes del driver', B: 'Al pegar el driver', C: 'Antes del 2° golpe' };
 
 export const WolfDecisionPanel: React.FC<WolfDecisionPanelProps> = ({
   holeNumber, players, wolfPlayerId, holeState, wolfConfig, isOrganizer,
-  currentUserId, onDecision, onRevert, redemptionCandidateId, redemptionCandidateLoss = 0, regularWolfPlayerId,
+  currentUserId, onDecision, onRevert, redemptionCandidateId, redemptionCandidateLoss = 0, regularWolfPlayerId, startingHole = 1,
 }) => {
   const [selectedPartners, setSelectedPartners] = useState<string[]>([]);
   const [editing, setEditing] = useState(false);
@@ -47,7 +48,7 @@ export const WolfDecisionPanel: React.FC<WolfDecisionPanelProps> = ({
   const maxPartners = participants.length >= 6 ? 2 : 1;
   const otherPlayers = participants.filter(p => p.id !== decidingId);
   const loss = Math.abs(redemptionCandidateLoss);
-  const effectiveHV = holeState ? computeWolfStateHoleValue(wolfConfig, holeState) : wolfConfig.holeValue;
+  const effectiveHV = holeState ? computeWolfStateHoleValue(wolfConfig, holeState, startingHole) : wolfConfig.holeValue;
   const teamSize = holeState ? 1 + holeState.partnerIds.length : 1;
   const rivalCount = participants.length - teamSize;
   // Neto por jugador del lado Loba, igual que buildWolfHoleDetails:
@@ -97,7 +98,7 @@ export const WolfDecisionPanel: React.FC<WolfDecisionPanelProps> = ({
     <div className="p-3 bg-card space-y-2">
       {(!holeState || editing) && (canDecide ? offeringRecovery ? <>
         {redemptionStep === 'accept' && <div className="space-y-3">
-          <p className="text-xs text-muted-foreground">🔥 <strong>{wolfPlayer.name.split(' ')[0]}</strong> {trs('va perdiendo')} <strong>-${fmtMoney(loss)}</strong>. {trs('¿Toma La Loba en H18?')}</p>
+          <p className="text-xs text-muted-foreground">🔥 <strong>{wolfPlayer.name.split(' ')[0]}</strong> {trs('va perdiendo')} <strong>-${fmtMoney(loss)}</strong>. {trs('¿Toma La Loba en')} H{holeNumber}?</p>
           <div className="flex gap-2"><Button size="sm" className="flex-1" onClick={() => setRedemptionStep('choose_mode')}>{trs('🐺 Sí, tomo La Loba')}</Button>
             <Button size="sm" variant="outline" onClick={() => { setRedemptionMode('declined'); setSelectedPartners([]); }}>{trs('Declinar')}</Button></div>
         </div>}

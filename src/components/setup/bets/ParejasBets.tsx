@@ -1,5 +1,5 @@
 import { fmtMoney } from '@/lib/formatMoney';
-import { normalizeWolfSetup } from '@/lib/bets/wolf';
+import { getWolfRedemptionHole, normalizeWolfSetup } from '@/lib/bets/wolf';
 import { trs } from '@/i18n/tr';
 import React, { useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -994,7 +994,7 @@ export const ParejasBets: React.FC<ParejasBetsProps> = ({
           <div className="flex items-center gap-2 mt-2">
             <Switch checked={config.wolfSetup?.hole18Redemption ?? false}
               onCheckedChange={(v) => onUpdateBet('wolfSetup', { ...config.wolfSetup, enabled: true, hole18Redemption: v } as any)} />
-            <Label className="text-xs">{trs("Recuperación Hoyo 18 (máx. perdedor elige: valor normal o apostar su saldo)")}</Label>
+            <Label className="text-xs">{trs("Recuperación Hoyo")} {getWolfRedemptionHole(startingHole, config.roundHoles ?? 18)} {trs("(máx. perdedor elige: valor normal o apostar su saldo)")}</Label>
           </div>
 
           {/* Shuffle order button */}

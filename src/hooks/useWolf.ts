@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { WolfConfig, WolfHoleState, Player } from '@/types/golf';
-import { getWolfPlayerId, computeAmountPerPair, computeEffectiveHoleValue, computeWolfStateHoleValue, resolveWolfHole } from '@/lib/bets/wolf';
+import { getWolfPlayerId, countWolfCarry, computeAmountPerPair, computeWolfStateHoleValue, resolveWolfHole } from '@/lib/bets/wolf';
 
-export const useWolf = (roundId: string | null, players: Player[]) => {
+export const useWolf = (roundId: string | null, players: Player[], startingHole: 1 | 10 = 1) => {
   const [wolfConfig, setWolfConfig] = useState<WolfConfig | null>(null);
   const [holeStates, setHoleStates] = useState<WolfHoleState[]>([]);
   const [loading, setLoading] = useState(false);
@@ -50,15 +50,10 @@ export const useWolf = (roundId: string | null, players: Player[]) => {
         const cfgObj = { holeValue: cfg.hole_value ?? cfg.amount_per_hole, carryover: cfg.carryover } as WolfConfig;
         const byHole = new Map(mapped.map(s => [s.holeNumber, s]));
         for (const s of mapped) {
-          let carry = 0;
-          if (cfg.carryover && s.redemptionMode !== 'all_in') {
-            for (let h = s.holeNumber - 1; h >= 1; h--) {
-              if (byHole.get(h)?.result === 'tied') carry++;
-              else break;
-            }
-          }
-          s.carryoverHoles = carry;
-          const hv = computeWolfStateHoleValue(cfgObj, s);
+          s.carryoverHoles = cfg.carryover && s.redemptionMode !== 'all_in'
+            ? countWolfCarry(s.holeNumber, h => byHole.get(h)?.result === 'tied', startingHole)
+            : 0;
+          const hv = computeWolfStateHoleValue(cfgObj, s, startingHole);
           const participantCount = cfg.participant_ids?.length || players.length;
           const teamSize = 1 + s.partnerIds.length;
           const rivalCount = participantCount - teamSize;
@@ -74,7 +69,7 @@ export const useWolf = (roundId: string | null, players: Player[]) => {
     } finally {
       setLoading(false);
     }
-  }, [roundId, players.length]);
+  }, [roundId, players.length, startingHole]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -115,18 +110,13 @@ export const useWolf = (roundId: string | null, players: Player[]) => {
         return;
       }
     }
-    let carryoverHoles = 0;
-    if (wolfConfig.carryover && redemptionMode !== 'all_in') {
-      for (let h = holeNumber - 1; h >= 1; h--) {
-        const prev = holeStates.find(s => s.holeNumber === h);
-        if (prev?.result === 'tied') carryoverHoles++;
-        else break;
-      }
-    }
+    const carryoverHoles = wolfConfig.carryover && redemptionMode !== 'all_in'
+      ? countWolfCarry(holeNumber, h => holeStates.find(s => s.holeNumber === h)?.result === 'tied', startingHole)
+      : 0;
     const effectiveHoleValue = computeWolfStateHoleValue(wolfConfig, {
       roundId, holeNumber, wolfPlayerId, partnerIds, wentSolo,
       redemptionMode, allInAmount, carryoverHoles, result: null, effectiveAmount: null,
-    });
+    }, startingHole);
     const { error } = await supabase.from('wolf_hole_state').upsert({
       round_id: roundId,
       hole_number: holeNumber,
@@ -167,7 +157,7 @@ export const useWolf = (roundId: string | null, players: Player[]) => {
           // We need course data - fetch it
           const { data: round } = await supabase
             .from('rounds')
-            .select('course_id, starting_hole')
+            .select('course_id')
             .eq('id', roundId)
             .single();
           if (round) {
@@ -214,7 +204,7 @@ export const useWolf = (roundId: string | null, players: Player[]) => {
                   strokesReceived: 0,
                 })));
               });
-              const resolved = resolveWolfHole(wolfTeam, rivalTeam, holeNumber, players, playerScoresMap, course as any, wolfConfig, round.starting_hole === 10 ? 10 : 1);
+              const resolved = resolveWolfHole(wolfTeam, rivalTeam, holeNumber, players, playerScoresMap, course as any, wolfConfig, startingHole);
               const result = resolved.winner === 'wolf' ? 'won' : resolved.winner === 'rival' ? 'lost' : 'tied';
               await supabase.from('wolf_hole_state').update({
                 result,
@@ -227,7 +217,7 @@ export const useWolf = (roundId: string | null, players: Player[]) => {
     }
 
     await fetchData();
-  }, [roundId, wolfConfig, holeStates, fetchData, players]);
+  }, [roundId, wolfConfig, holeStates, fetchData, players, startingHole]);
 
   const resolveHole = useCallback(async (holeNumber: number, result: 'won' | 'lost' | 'tied') => {
     if (!roundId) return;
@@ -253,7 +243,7 @@ export const useWolf = (roundId: string | null, players: Player[]) => {
       ? players.filter(p => wolfConfig.participantIds?.includes(p.id))
       : players;
     const rivalTeam = participantPlayers.filter(p => !wolfTeam.includes(p.id)).map(p => p.id);
-    const { data: round } = await supabase.from('rounds').select('course_id, starting_hole').eq('id', roundId).single();
+    const { data: round } = await supabase.from('rounds').select('course_id').eq('id', roundId).single();
     if (!round) return;
     const { data: courseHoles } = await supabase.from('course_holes').select('*').eq('course_id', round.course_id).order('hole_number');
     if (!courseHoles?.length) return;
@@ -273,17 +263,17 @@ export const useWolf = (roundId: string | null, players: Player[]) => {
       const rpScores = holeScores.filter(s => s.round_player_id === rp.id);
       playerScoresMap.set(pid, rpScores.map(s => ({ holeNumber, strokes: s.strokes ?? 0, confirmed: s.confirmed, putts: 0, markers: {}, strokesReceived: 0 })));
     }
-    const resolved = resolveWolfHole(wolfTeam, rivalTeam, holeNumber, players, playerScoresMap, course as any, wolfConfig, round.starting_hole === 10 ? 10 : 1);
+    const resolved = resolveWolfHole(wolfTeam, rivalTeam, holeNumber, players, playerScoresMap, course as any, wolfConfig, startingHole);
     const result = resolved.winner === 'wolf' ? 'won' : resolved.winner === 'rival' ? 'lost' : 'tied';
     await supabase.from('wolf_hole_state').update({ result, updated_at: new Date().toISOString() }).eq('round_id', roundId).eq('hole_number', holeNumber);
     await fetchData();
-  }, [roundId, wolfConfig, holeStates, fetchData, players]);
+  }, [roundId, wolfConfig, holeStates, fetchData, players, startingHole]);
 
   const getCurrentWolfId = useCallback((holeNumber: number) => {
     if (!wolfConfig || players.length < 4) return null;
     const order = wolfConfig.playerOrder.length > 0 ? wolfConfig.playerOrder : undefined;
-    return getWolfPlayerId(holeNumber, players, order);
-  }, [wolfConfig, players]);
+    return getWolfPlayerId(holeNumber, players, order, startingHole);
+  }, [wolfConfig, players, startingHole]);
 
   const getHoleState = useCallback((holeNumber: number) =>
     holeStates.find(s => s.holeNumber === holeNumber) ?? null, [holeStates]);

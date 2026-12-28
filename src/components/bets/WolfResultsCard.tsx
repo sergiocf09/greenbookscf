@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { Player, PlayerScore, GolfCourse, WolfConfig, WolfHoleState } from '@/types/golf';
 import { disambiguateInitials, disambiguateShortNames } from '@/lib/playerInput';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { getNineHoles } from '@/lib/handicapUtils';
 import { calculateWolfBets, buildWolfHoleDetails } from '@/lib/bets/wolf';
 import { fmtMoney } from '@/lib/formatMoney';
 import { cn } from '@/lib/utils';
@@ -28,6 +29,7 @@ export const WolfResultsCard: React.FC<WolfResultsCardProps> = ({
   players, wolfConfig, holeStates, scores, course, basePlayerId, isDisabled, onToggleDisabled, startingHole = 1,
 }) => {
   const { t } = useTranslation();
+  const nines = getNineHoles(startingHole);
   const [openSection, setOpenSection] = useState<string | null>(null);
 
   // Filter out contaminated hole states (players not in current participantIds)
@@ -335,12 +337,12 @@ export const WolfResultsCard: React.FC<WolfResultsCardProps> = ({
         {/* Expanded holes */}
         {openSection === 'f9' && (
           <div className="grid grid-cols-9 gap-1">
-            {Array.from({ length: 9 }, (_, i) => renderPill(i + 1))}
+            {nines.front.map(renderPill)}
           </div>
         )}
         {openSection === 'b9' && (
           <div className="grid grid-cols-9 gap-1">
-            {Array.from({ length: 9 }, (_, i) => renderPill(i + 10))}
+            {nines.back.map(renderPill)}
           </div>
         )}
 

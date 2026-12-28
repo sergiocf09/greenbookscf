@@ -241,7 +241,7 @@ const Index = () => {
 
 
   // Sprint 3 bet hooks
-  const wolf  = useWolf(roundState?.id ?? null, players);
+  const wolf  = useWolf(roundState?.id ?? null, players, startingHole);
   const sixes = useSixes(roundState?.id ?? null, players);
   const vegas = useVegas(roundState?.id ?? null);
   const nines = useNines(roundState?.id ?? null, players);

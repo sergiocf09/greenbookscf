@@ -88,8 +88,8 @@ export const NinesResultsCard: React.FC<NinesResultsCardProps> = ({
     });
     const hd: HolePointData[] = [];
 
-    for (let h = 1; h <= 18; h++) {
-      const restingPlayer = activePlayers[(h - 1) % 4];
+    for (const [turn, h] of [...nines.front, ...nines.back].entries()) {
+      const restingPlayer = activePlayers[turn % 4];
       const activeThree = activePlayers.filter(p => p.id !== restingPlayer.id);
       const netScores = activeThree.map(p => {
         const hcp = ninesConfig.playerHandicaps?.[p.id] ?? p.handicap;
