@@ -847,11 +847,12 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
           .reduce((sum, s) => sum + (s.putts || 0), 0);
       };
       
-      const playerPuttsFront = getPlayerPutts(player.id, 1, 9);
-      const playerPuttsBack = getPlayerPutts(player.id, 10, 18);
+      const puttsRanges = getSegmentHoleRanges(startingHole, effectiveBetConfig.roundHoles ?? 18);
+      const playerPuttsFront = getPlayerPutts(player.id, ...puttsRanges.front);
+      const playerPuttsBack = getPlayerPutts(player.id, ...puttsRanges.back);
       const playerPuttsTotal = playerPuttsFront + playerPuttsBack;
-      const rivalPuttsFront = getPlayerPutts(rival.id, 1, 9);
-      const rivalPuttsBack = getPlayerPutts(rival.id, 10, 18);
+      const rivalPuttsFront = getPlayerPutts(rival.id, ...puttsRanges.front);
+      const rivalPuttsBack = getPlayerPutts(rival.id, ...puttsRanges.back);
       const rivalPuttsTotal = rivalPuttsFront + rivalPuttsBack;
       
       if (total !== 0 || (resolvedCfg.putts?.frontAmount > 0 || resolvedCfg.putts?.backAmount > 0)) {
@@ -3274,11 +3275,15 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
                                   )}
                                   {isPutts && (() => {
                                     // Build hole-by-hole putts comparison
-                                    const [startH, endH] = segmentType === 'front' ? [1, 9] : segmentType === 'back' ? [10, 18] : [1, 18];
+                                    const puttsRanges = getSegmentHoleRanges(startingHole, effectiveBetConfig.roundHoles ?? 18);
+                                    const nine = (r: [number, number]) => course.holes.map(x => x.number).filter(n => n >= r[0] && n <= r[1]).sort((a, b) => a - b);
+                                    const playedHoles = segmentType === 'front' ? nine(puttsRanges.front)
+                                      : segmentType === 'back' ? nine(puttsRanges.back)
+                                      : [...nine(puttsRanges.front), ...nine(puttsRanges.back)];
                                     const playerScores = allScores.get(player.id) || [];
                                     const rivalScores = allScores.get(rival.id) || [];
                                     const holes: Array<{ h: number; pP: number; pR: number }> = [];
-                                    for (let h = startH; h <= endH; h++) {
+                                    for (const h of playedHoles) {
                                       const pS = playerScores.find(s => s.confirmed && s.holeNumber === h && typeof s.putts === 'number');
                                       const rS = rivalScores.find(s => s.confirmed && s.holeNumber === h && typeof s.putts === 'number');
                                       if (pS && rS) holes.push({ h, pP: pS.putts || 0, pR: rS.putts || 0 });
