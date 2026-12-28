@@ -129,13 +129,13 @@ export const calculateCarritosBets = (
       const hcp = getHandicap(pid);
       const hasHalf = hcp % 1 !== 0;
       if (hasHalf && isHalfPointMode) {
-        const result = calculateStrokesPerHoleWithHalf(hcp, true, course);
+        const result = calculateStrokesPerHoleWithHalf(hcp, true, course, startingHole);
         strokesMap.set(pid, result.strokesPerHole);
         halfStrokeHole = result.halfStrokeHole;
         halfReceivingTeam = teamA.includes(pid) ? 'A' : 'B';
         halfPlayerId = pid;
       } else {
-        strokesMap.set(pid, calculateStrokesPerHole(Math.round(hcp), course));
+        strokesMap.set(pid, calculateStrokesPerHole(Math.round(hcp), course, startingHole));
       }
     });
 

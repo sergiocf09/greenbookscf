@@ -83,7 +83,7 @@ export const calculateTeamPressuresBets = (
     };
 
     const strokesMap = new Map<string, number[]>();
-    [...teamA, ...teamB].forEach(pid => { strokesMap.set(pid, calculateStrokesPerHole(getHandicap(pid), course)); });
+    [...teamA, ...teamB].forEach(pid => { strokesMap.set(pid, calculateStrokesPerHole(getHandicap(pid), course, startingHole)); });
 
     const getNet = (playerId: string, holeNum: number): number | null => {
       const score = scores.get(playerId)?.find(s => s.holeNumber === holeNum && s.confirmed);

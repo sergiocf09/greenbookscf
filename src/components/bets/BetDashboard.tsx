@@ -677,7 +677,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
         for (const pid of allPids) {
           const hcp = getPlayerHandicapForCarritos(pid);
           if (hcp % 1 !== 0) {
-            const result = calculateStrokesPerHoleWithHalf(hcp, true, course);
+            const result = calculateStrokesPerHoleWithHalf(hcp, true, course, carritosStartingHole);
             halfStrokeHole = result.halfStrokeHole;
             halfPlayerId = pid;
             break;
@@ -688,7 +688,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
       const strokesReceivedByPlayer = new Map<string, number[]>();
       const allPlayers = [...new Set([...resolvedTeamA, ...resolvedTeamB])];
       allPlayers.forEach((pid) => {
-        strokesReceivedByPlayer.set(pid, calculateStrokesPerHole(Math.floor(getPlayerHandicapForCarritos(pid)), course));
+        strokesReceivedByPlayer.set(pid, calculateStrokesPerHole(Math.floor(getPlayerHandicapForCarritos(pid)), course, carritosStartingHole));
       });
 
       const getCarritosNet = (playerId: string, holeNum: number): number | null => {
@@ -3072,7 +3072,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
           
           const strokesMap = new Map<string, number[]>();
           [...teamA, ...teamB].forEach(pid => {
-            strokesMap.set(pid, calculateStrokesPerHole(Math.floor(getHandicap(pid)), course));
+            strokesMap.set(pid, calculateStrokesPerHole(Math.floor(getHandicap(pid)), course, startingHole));
           });
 
           // Detect half-point for Foursomes display
@@ -3083,7 +3083,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
             for (const pid of [...teamA, ...teamB]) {
               const hcp = getHandicap(pid);
               if (hcp % 1 !== 0) {
-                const res = calculateStrokesPerHoleWithHalf(hcp, true, course);
+                const res = calculateStrokesPerHoleWithHalf(hcp, true, course, startingHole);
                 fpHalfHole = res.halfStrokeHole;
                 fpHalfPlayer = pid;
                 break;
@@ -3477,6 +3477,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
                     teamB={displayTeamBPlayers}
                     effectiveHandicaps={bet.teamHandicaps}
                     handicapConfig={bet.handicapConfig}
+                    startingHole={startingHole}
                     title={`Foursome ${idx + 1} ${trs("— Hándicaps")}`}
                     modalityLine={[
                       bet.scoringType === 'lowBall' ? 'Low Ball'

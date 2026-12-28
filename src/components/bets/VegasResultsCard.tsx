@@ -184,6 +184,7 @@ export const VegasResultsCard: React.FC<VegasResultsCardProps> = ({
               title={`${trs("Las Vegas —")} ${t('dashboard.handicaps')}`}
               modalityLine={vegasSummary}
               course={course}
+              startingHole={startingHole}
               segments={hcpSegments}
               note={vegasConfig.variant === 'fixed'
                 ? trs("Las parejas son fijas las 18 hoyos; los golpes caen según el índice del campo, por eso cada vuelta puede tener ventajas distintas.")

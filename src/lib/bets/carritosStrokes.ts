@@ -11,7 +11,8 @@
  *      combined = sum of both nets ('all' is treated as 'combined')
  *    A hole missing any confirmed score is skipped for both teams.
  *  - Net = gross − strokes received, using Math.floor(hcp) and
- *    calculateStrokesPerHole (no startingHole), same as dashboard Carritos.
+ *    calculateStrokesPerHole with the round's startingHole, same as dashboard Carritos:
+ *    with an odd advantage the extra stroke falls on the first nine played.
  *  - Segments follow play order: Front = first nine played (10-18 when the
  *    round starts at hole 10), Back = second nine, Total = Front + Back.
  *    Lowest accumulated total wins; a tie means the segment is not paid.
@@ -105,7 +106,7 @@ export const computeCarritosStrokesResult = (input: CarritosStrokesInput): Carri
     for (const pid of allPids) {
       const hcp = getHcp(pid);
       if (hcp % 1 !== 0) {
-        halfStrokeHole = calculateStrokesPerHoleWithHalf(hcp, true, course).halfStrokeHole;
+        halfStrokeHole = calculateStrokesPerHoleWithHalf(hcp, true, course, input.startingHole ?? 1).halfStrokeHole;
         halfPlayerId = pid;
         break;
       }
@@ -114,7 +115,7 @@ export const computeCarritosStrokesResult = (input: CarritosStrokesInput): Carri
   const halfTeam: 'A' | 'B' | null = halfPlayerId ? (teamA.includes(halfPlayerId) ? 'A' : 'B') : null;
 
   const strokesMap = new Map<string, number[]>();
-  allPids.forEach(pid => strokesMap.set(pid, calculateStrokesPerHole(Math.floor(getHcp(pid)), course)));
+  allPids.forEach(pid => strokesMap.set(pid, calculateStrokesPerHole(Math.floor(getHcp(pid)), course, input.startingHole ?? 1)));
 
   const getHole = (pid: string, holeNum: number): { gross: number; hcp: number; net: number } | null => {
     const s = confirmedScores.get(pid)?.find(x => x.holeNumber === holeNum);

@@ -64,6 +64,8 @@ export interface TeamBetHandicapInfoProps {
   course?: GolfCourse;
   /** Segment-by-segment breakdown (Sixes / Vegas dynamic pairings). */
   segments?: TeamBetSegment[];
+  /** Hole the round starts from; with an odd advantage the extra stroke falls on the first nine played. */
+  startingHole?: 1 | 10;
   className?: string;
 }
 
@@ -89,6 +91,7 @@ export const TeamBetHandicapInfo: React.FC<TeamBetHandicapInfoProps> = ({
   note,
   course,
   segments,
+  startingHole,
   className,
 
 }) => {
@@ -175,15 +178,15 @@ export const TeamBetHandicapInfo: React.FC<TeamBetHandicapInfoProps> = ({
     const map = new Map<string, { perHole: number[]; halfHole: number | null; total: number }>();
     if (!course || !useHandicap) return map;
     rows.forEach(({ player, strokes }) => {
-      const perHole = calculateStrokesPerHole(Math.floor(strokes), course);
+      const perHole = calculateStrokesPerHole(Math.floor(strokes), course, startingHole ?? 1);
       let halfHole: number | null = null;
       if (halfPointMode && strokes % 1 !== 0) {
-        halfHole = calculateStrokesPerHoleWithHalf(strokes, true, course).halfStrokeHole;
+        halfHole = calculateStrokesPerHoleWithHalf(strokes, true, course, startingHole ?? 1).halfStrokeHole;
       }
       map.set(player.id, { perHole, halfHole, total: strokes });
     });
     return map;
-  }, [rows, course, useHandicap, halfPointMode]);
+  }, [rows, course, useHandicap, halfPointMode, startingHole]);
 
   const segmentData = useMemo(() => {
     if (!segments?.length) return [];

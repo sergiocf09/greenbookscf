@@ -37,6 +37,7 @@ const getScore = (
   playerId: string, holeNumber: number, players: Player[],
   scores: Map<string,PlayerScore[]>, course: GolfCourse, useHandicap: boolean,
   teamHandicaps?: Record<string, number>,
+  startingHole: 1 | 10 = 1,
 ): number => {
   const player = players.find(p => p.id === playerId);
   if (!player) return 0;
@@ -44,7 +45,7 @@ const getScore = (
   if (!hs?.strokes) return 0;
   if (!useHandicap) return hs.strokes;
   const hcp = teamHandicaps?.[playerId] ?? player.handicap;
-  const sp = calculateStrokesPerHole(Math.floor(hcp), course);
+  const sp = calculateStrokesPerHole(Math.floor(hcp), course, startingHole);
   return hs.strokes - (sp[holeNumber - 1] ?? 0);
 };
 
@@ -83,12 +84,13 @@ const detectHalfPoint = (
   teamHandicaps: Record<string, number> | undefined,
   isHalfPointMode: boolean,
   course: GolfCourse,
+  startingHole: 1 | 10 = 1,
 ): { halfStrokeHole: number | null; halfReceivingTeam: 'team1' | 'team2' | null } => {
   if (!isHalfPointMode || !teamHandicaps) return { halfStrokeHole: null, halfReceivingTeam: null };
   for (const pid of [...t1, ...t2]) {
     const hcp = teamHandicaps[pid];
     if (typeof hcp === 'number' && hcp % 1 !== 0) {
-      const result = calculateStrokesPerHoleWithHalf(hcp, true, course);
+      const result = calculateStrokesPerHoleWithHalf(hcp, true, course, startingHole);
       const team = t1.includes(pid) ? 'team1' as const : 'team2' as const;
       return { halfStrokeHole: result.halfStrokeHole, halfReceivingTeam: team };
     }
@@ -112,10 +114,10 @@ const resolveVegasHole = (
   const gB = getScore(pB, holeNumber, players, scores, course, false);
   const gC = getScore(pC, holeNumber, players, scores, course, false);
   const gD = getScore(pD, holeNumber, players, scores, course, false);
-  const sA = useH ? getScore(pA, holeNumber, players, scores, course, true, teamHandicaps) : gA;
-  const sB = useH ? getScore(pB, holeNumber, players, scores, course, true, teamHandicaps) : gB;
-  const sC = useH ? getScore(pC, holeNumber, players, scores, course, true, teamHandicaps) : gC;
-  const sD = useH ? getScore(pD, holeNumber, players, scores, course, true, teamHandicaps) : gD;
+  const sA = useH ? getScore(pA, holeNumber, players, scores, course, true, teamHandicaps, startingHole) : gA;
+  const sB = useH ? getScore(pB, holeNumber, players, scores, course, true, teamHandicaps, startingHole) : gB;
+  const sC = useH ? getScore(pC, holeNumber, players, scores, course, true, teamHandicaps, startingHole) : gC;
+  const sD = useH ? getScore(pD, holeNumber, players, scores, course, true, teamHandicaps, startingHole) : gD;
 
   const halfPointBreaksTie = !!halfReceivingTeam && holeNumber === halfStrokeHole;
   const pd = (pid: string, gross: number, strokes: number, isHalfHole: boolean) => {
@@ -182,7 +184,7 @@ export const buildVegasSetResults = (
 
   return sets.map(s => {
     const { halfStrokeHole, halfReceivingTeam } = detectHalfPoint(
-      s.t1, s.t2, effectiveTH, isHalfPointMode, course
+      s.t1, s.t2, effectiveTH, isHalfPointMode, course, startingHole
     );
 
     const details = s.holes.map(h => resolveVegasHole(

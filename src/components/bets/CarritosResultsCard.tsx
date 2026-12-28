@@ -357,6 +357,7 @@ const CarritosResultsCard: React.FC<CarritosResultsCardProps> = ({ results, play
               teamB={displayTeamBPlayers}
               effectiveHandicaps={teamHandicaps}
               handicapConfig={handicapConfig}
+              startingHole={startingHole}
               title={`${title} ${trs("— Hándicaps")}`}
               modalityLine={scoringLabel}
             />
