@@ -296,6 +296,7 @@ export function PlayViews(props: PlayViewsProps) {
             />
 
             <LeaderboardDialog
+              startingHole={startingHole}
               open={dialogs.leaderboard}
               onOpenChange={(v: boolean) => setDialog('leaderboard', v)}
               players={players}

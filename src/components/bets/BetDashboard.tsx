@@ -121,6 +121,8 @@ interface BetDashboardProps {
   startingHole?: 1 | 10;
   /** Rounds closed before Carritos followed play order keep the nines they were settled with. */
   carritosStartingHole?: 1 | 10;
+  /** Same idea for Coneja, Sixes, Nines, Stableford, Skins Grupal and Loba. */
+  groupBetsStartingHole?: 1 | 10;
   playerGroups?: PlayerGroup[];
   getStrokesForLocalPair?: (localIdA: string, localIdB: string) => number;
   setStrokesForLocalPair?: (localIdA: string, localIdB: string, strokes: number) => Promise<boolean>;
@@ -150,6 +152,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
   onBetSummariesChange,
   startingHole = 1,
   carritosStartingHole = startingHole,
+  groupBetsStartingHole = startingHole,
   playerGroups = [],
   getStrokesForLocalPair,
   setStrokesForLocalPair,
@@ -408,8 +411,8 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
     if (isHistorical || !ninesHook?.ninesConfig) return [];
     const cfg = ninesHook.ninesConfig;
     if (!cfg.playerIds || cfg.playerIds.length < 3) return [];
-    return calculateNinesBets(allPlayersForCalculations, confirmedScores, cfg, course);
-  }, [isHistorical, ninesHook?.ninesConfig, allPlayersForCalculations, confirmedScores, course]);
+    return calculateNinesBets(allPlayersForCalculations, confirmedScores, cfg, course, startingHole);
+  }, [startingHole, isHistorical, ninesHook?.ninesConfig, allPlayersForCalculations, confirmedScores, course]);
 
   const wolfSettlementActive = isWolfSettlementActive(effectiveBetConfig);
   const sixesSettlementActive = isSixesSettlementActive(effectiveBetConfig);
@@ -422,16 +425,16 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
     const wolfPlayers = (wolfHook.wolfConfig.participantIds?.length ?? 0) > 0
       ? allPlayersForCalculations.filter(p => wolfHook.wolfConfig!.participantIds!.includes(p.id))
       : allPlayersForCalculations;
-    return calculateWolfBets(wolfPlayers, wolfHook.wolfConfig, wolfHook.holeStates, confirmedScores, course);
-  }, [isHistorical, wolfHook?.wolfConfig, wolfHook?.holeStates, allPlayersForCalculations, wolfSettlementActive, confirmedScores, course]);
+    return calculateWolfBets(wolfPlayers, wolfHook.wolfConfig, wolfHook.holeStates, confirmedScores, course, startingHole);
+  }, [startingHole, isHistorical, wolfHook?.wolfConfig, wolfHook?.holeStates, allPlayersForCalculations, wolfSettlementActive, confirmedScores, course]);
 
   // Sixes summaries
   const sixesBetSummaries = useMemo(() => {
     if (isHistorical || !sixesHook?.sixesConfig) return [];
     if (!sixesSettlementActive) return [];
     const th = effectiveBetConfig.sixesBets?.[0]?.teamHandicaps;
-    return calculateSixesBets(allPlayersForCalculations, confirmedScores, sixesHook.sixesConfig, course, th);
-  }, [isHistorical, sixesHook?.sixesConfig, allPlayersForCalculations, confirmedScores, course, effectiveBetConfig.sixesBets, sixesSettlementActive]);
+    return calculateSixesBets(allPlayersForCalculations, confirmedScores, sixesHook.sixesConfig, course, th, startingHole);
+  }, [startingHole, isHistorical, sixesHook?.sixesConfig, allPlayersForCalculations, confirmedScores, course, effectiveBetConfig.sixesBets, sixesSettlementActive]);
 
   // Vegas summaries
   const vegasBetSummaries = useMemo(() => {
@@ -1527,7 +1530,8 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
         rivalWithGroup,
         confirmedScores,
         betConfig,
-        course
+        course,
+        startingHole
       );
       if (stablefordResult) {
         stablefordTotal = stablefordResult.amount;
@@ -1560,7 +1564,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
                 return groupPlayersInList;
               })();
         if (conejaPlayers.length >= 2 && conejaPlayers.some(p => p.id === playerId) && conejaPlayers.some(p => p.id === rivalId)) {
-          const conejaBets = calculateConejaBets(conejaPlayers, confirmedScores, course, effectiveBetConfig, confirmedHoles);
+          const conejaBets = calculateConejaBets(conejaPlayers, confirmedScores, course, effectiveBetConfig, confirmedHoles, startingHole);
         const playerWins = conejaBets
           .filter(b => b.winnerId === playerId && b.loserId === rivalId)
           .reduce((sum, b) => sum + b.amount, 0);
@@ -4128,6 +4132,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
       {/* Indicators (Oyeses/Unidades/Manchas) — after Parejas, before Grupales.
           Not wrapped in tab-zoom-detail: it has its own tab-zoom-badges/panel scaling. */}
       <GroupBetsCard
+        groupBetsStartingHole={groupBetsStartingHole}
         players={allPlayersForCalculations}
         scores={scores}
         betConfig={hasMultipleGroups
@@ -4147,6 +4152,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
       */}
       <div className="space-y-4 tab-zoom-detail empty:hidden">
       <GroupBetsCard
+        groupBetsStartingHole={groupBetsStartingHole}
         players={allPlayersForCalculations}
         scores={scores}
         betConfig={hasMultipleGroups
@@ -4181,6 +4187,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
           : allPlayersForCalculations;
         return (
           <WolfResultsCard
+            startingHole={groupBetsStartingHole}
             players={wPlayers}
             wolfConfig={wConfig}
             holeStates={wStates}
@@ -4218,6 +4225,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
         if (!mergedSixesConfig.sets?.length) return null;
         return (
           <SixesResultsCard
+            startingHole={groupBetsStartingHole}
             players={allPlayersForCalculations}
             sixesConfig={mergedSixesConfig}
             scores={scores}
@@ -4296,7 +4304,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
         };
         return (
           <NinesResultsCard
-            startingHole={startingHole}
+            startingHole={groupBetsStartingHole}
             players={allPlayersForCalculations}
             ninesConfig={ninesCfg}
             scores={scores}

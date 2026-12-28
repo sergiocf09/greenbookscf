@@ -15,6 +15,7 @@ interface UseRealtimeScoresProps {
   roundPlayerIds: Map<string, string>; // playerId -> round_player_id
   setScores: React.Dispatch<React.SetStateAction<Map<string, PlayerScore[]>>>;
   setConfirmedHoles: React.Dispatch<React.SetStateAction<Set<number>>>;
+  startingHole?: 1 | 10;
 }
 
 export const useRealtimeScores = ({
@@ -24,6 +25,7 @@ export const useRealtimeScores = ({
   roundPlayerIds,
   setScores,
   setConfirmedHoles,
+  startingHole = 1,
 }: UseRealtimeScoresProps) => {
   const holeScoreIdToPlayerHoleRef = useRef<Map<string, { playerId: string; holeNumber: number }>>(new Map());
   
@@ -52,7 +54,7 @@ export const useRealtimeScores = ({
       const player = players.find(p => p.id === playerId);
       if (!player) return;
 
-      const strokesPerHole = calculateStrokesPerHole(player.handicap, course);
+      const strokesPerHole = calculateStrokesPerHole(player.handicap, course, startingHole);
       const holeIndex = record.hole_number - 1;
       const holePar = course.holes[holeIndex]?.par || 4;
 
@@ -95,7 +97,7 @@ export const useRealtimeScores = ({
         return next;
       });
     }
-  }, [course, players, getReverseMap, setScores, setConfirmedHoles]);
+  }, [course, players, getReverseMap, setScores, setConfirmedHoles, startingHole]);
 
   // Subscribe to realtime changes
   useEffect(() => {

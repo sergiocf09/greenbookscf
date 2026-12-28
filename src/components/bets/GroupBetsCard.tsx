@@ -5,7 +5,7 @@ import React, { useMemo, useState } from 'react';
 import { fmtMoney } from '@/lib/formatMoney';
 import { cn } from '@/lib/utils';
 import { Player, PlayerScore, BetConfig, GolfCourse, StablefordPointConfig, DEFAULT_STABLEFORD_POINTS, ZooAnimalType, ZOO_ANIMALS, SixesSetAssignment } from '@/types/golf';
-import { calculateStrokesPerHole, getNineHoles, getSegmentHoleRanges } from '@/lib/handicapUtils';
+import { calculateStrokesPerHole, getNineHoles, getSegmentHoleRanges, getSetLabel } from '@/lib/handicapUtils';
 import { calculateZoologicoAnimalResult, ZoologicoAnimalResult } from '@/lib/betCalculations';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -55,6 +55,8 @@ interface GroupBetsCardProps {
   /** Controls which sections to render: 'all' (default), 'indicators' (only Oyes/Unidades/Manchas), 'grupales' (everything except indicators) */
   renderSection?: 'all' | 'indicators' | 'grupales';
   startingHole?: 1 | 10;
+  /** Coneja/Stableford/Skins Grupal/Sixes/Nines/Loba: 1 for closed rounds settled by hole number. */
+  groupBetsStartingHole?: 1 | 10;
   wolfHook?: ReturnType<typeof useWolf>;
   sixesHook?: ReturnType<typeof useSixes>;
   vegasHook?: ReturnType<typeof useVegas>;
@@ -109,7 +111,7 @@ const calculateStablefordPoints = (
     // Get stableford handicap for this player
     const playerHcp = playerHandicaps.find(ph => ph.playerId === player.id);
     const handicap = playerHcp?.handicap ?? player.handicap;
-    const strokesPerHole = calculateStrokesPerHole(handicap, course);
+    const strokesPerHole = calculateStrokesPerHole(handicap, course, startingHole);
     
     const holePoints: StablefordPlayerResult['holePoints'] = [];
     let pointsFront = 0;
@@ -216,6 +218,7 @@ interface ConejaSectionProps {
   basePlayerId?: string;
   getPlayer: (id: string) => Player | undefined;
   getPlayerAbbr: (p: Player) => string;
+  startingHole?: 1 | 10;
 }
 
 const ConejaSection: React.FC<ConejaSectionProps> = ({
@@ -228,14 +231,15 @@ const ConejaSection: React.FC<ConejaSectionProps> = ({
   basePlayerId,
   getPlayer,
   getPlayerAbbr,
+  startingHole = 1,
 }) => {
   const [selectedHole, setSelectedHole] = useState<number | null>(null);
   
   // Get matrix for selected hole
   const holeMatrix = useMemo(() => {
     if (!selectedHole) return null;
-    return getConejaHoleMatrix(selectedHole, players, scores, course, betConfig, confirmedHoles);
-  }, [selectedHole, players, scores, course, betConfig, confirmedHoles]);
+    return getConejaHoleMatrix(selectedHole, players, scores, course, betConfig, confirmedHoles, startingHole);
+  }, [startingHole, selectedHole, players, scores, course, betConfig, confirmedHoles]);
 
   // Render multiple rabbits based on pata count
   const renderPatas = (count: number) => {
@@ -313,6 +317,7 @@ const ConejaSection: React.FC<ConejaSectionProps> = ({
               course={course}
               betConfig={betConfig}
               confirmedHoles={confirmedHoles}
+              startingHole={startingHole}
             />
           </PopoverContent>
         )}
@@ -405,6 +410,7 @@ interface HoleMatrixTooltipProps {
   course: GolfCourse;
   betConfig: BetConfig;
   confirmedHoles: Set<number>;
+  startingHole?: 1 | 10;
 }
 
 const HoleMatrixTooltip: React.FC<HoleMatrixTooltipProps> = ({
@@ -414,10 +420,11 @@ const HoleMatrixTooltip: React.FC<HoleMatrixTooltipProps> = ({
   course,
   betConfig,
   confirmedHoles,
+  startingHole = 1,
 }) => {
   const matrix = useMemo(() => {
-    return getConejaHoleMatrix(holeNumber, players, scores, course, betConfig, confirmedHoles);
-  }, [holeNumber, players, scores, course, betConfig, confirmedHoles]);
+    return getConejaHoleMatrix(holeNumber, players, scores, course, betConfig, confirmedHoles, startingHole);
+  }, [startingHole, holeNumber, players, scores, course, betConfig, confirmedHoles]);
 
   if (!matrix) {
     return <span className="text-xs text-muted-foreground">{trs("Sin datos")}</span>;
@@ -943,6 +950,7 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
   onBetConfigChange,
   renderSection = 'all',
   startingHole = 1,
+  groupBetsStartingHole = startingHole,
   wolfHook,
   sixesHook,
   vegasHook,
@@ -1017,8 +1025,8 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
   const conejaResult = useMemo(() => {
     if (!betConfig.coneja?.enabled || conejaParticipants.length < 2) return null;
 
-    const setResults = calculateConejaSetResults(conejaParticipants, scores, course, betConfig, confirmedHoles);
-    const holeDisplays = getConejaHoleDisplays(conejaParticipants, scores, course, betConfig, confirmedHoles);
+    const setResults = calculateConejaSetResults(conejaParticipants, scores, course, betConfig, confirmedHoles, groupBetsStartingHole);
+    const holeDisplays = getConejaHoleDisplays(conejaParticipants, scores, course, betConfig, confirmedHoles, groupBetsStartingHole);
     const amount = betConfig.coneja.amount ?? 50;
     
     const winners = setResults
@@ -1037,7 +1045,7 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
       });
     
     return { setResults, holeDisplays, winners, amount };
-  }, [conejaParticipants, scores, course, betConfig, confirmedHoles]);
+  }, [groupBetsStartingHole, conejaParticipants, scores, course, betConfig, confirmedHoles]);
 
   // Helper to calculate Medal General for a given player pool and hole filter
   const calculateMedalForPool = (pool: Player[], holeFilter: (h: number) => boolean = () => true, amountOverride?: number): MedalGeneralResult | null => {
@@ -1383,13 +1391,13 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
 
   const stablefordGroupResults = useMemo(() => {
     if (!hasMultipleGroups || stablefordScope === 'global') return [];
-    return calculateStablefordPoints(sameGroupPlayers, scores, course, betConfig, startingHole);
-  }, [startingHole, sameGroupPlayers, scores, course, betConfig, hasMultipleGroups, stablefordScope]);
+    return calculateStablefordPoints(sameGroupPlayers, scores, course, betConfig, groupBetsStartingHole);
+  }, [groupBetsStartingHole, sameGroupPlayers, scores, course, betConfig, hasMultipleGroups, stablefordScope]);
 
   const stablefordGlobalResults = useMemo(() => {
     if (hasMultipleGroups && stablefordScope === 'group') return [];
-    return calculateStablefordPoints(players, scores, course, betConfig, startingHole);
-  }, [startingHole, players, scores, course, betConfig, hasMultipleGroups, stablefordScope]);
+    return calculateStablefordPoints(players, scores, course, betConfig, groupBetsStartingHole);
+  }, [groupBetsStartingHole, players, scores, course, betConfig, hasMultipleGroups, stablefordScope]);
 
   // For backward compat
   const stablefordResults = stablefordGroupResults.length > 0 ? stablefordGroupResults : stablefordGlobalResults;
@@ -1677,7 +1685,7 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
     const getNetScore = (playerId: string, holeNum: number): number | null => {
       const ph = cfg.playerHandicaps?.find(h => h.playerId === playerId);
       const hcp = ph?.handicap ?? players.find(p => p.id === playerId)?.handicap ?? 0;
-      const strokesPerHole = calculateStrokesPerHole(hcp, course);
+      const strokesPerHole = calculateStrokesPerHole(hcp, course, groupBetsStartingHole);
       const playerScores = scores.get(playerId) || [];
       const score = playerScores.find(s => s.confirmed && s.holeNumber === holeNum);
       if (!score || !score.strokes) return null;
@@ -1687,7 +1695,7 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
     const getStrokesReceived = (playerId: string, holeNum: number): number => {
       const ph = cfg.playerHandicaps?.find(h => h.playerId === playerId);
       const hcp = ph?.handicap ?? players.find(p => p.id === playerId)?.handicap ?? 0;
-      return calculateStrokesPerHole(hcp, course)[holeNum - 1] || 0;
+      return calculateStrokesPerHole(hcp, course, groupBetsStartingHole)[holeNum - 1] || 0;
     };
 
     const processSegment = (holes: number[], amount: number, segment: 'front' | 'back') => {
@@ -1736,12 +1744,12 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
       return { holes: holeResults, totalByPlayer, skinCountByPlayer };
     };
 
-    const { front: frontHoles, back: backHoles } = getNineHoles(startingHole);
+    const { front: frontHoles, back: backHoles } = getNineHoles(groupBetsStartingHole);
     const front = processSegment(frontHoles, cfg.frontAmount, 'front');
     const back = processSegment(backHoles, cfg.backAmount, 'back');
 
     return { front, back, participants, cfg };
-  }, [betConfig.skinsGrupal, sameGroupPlayers, scores, course, players, startingHole]);
+  }, [betConfig.skinsGrupal, sameGroupPlayers, scores, course, players, groupBetsStartingHole]);
 
   const puttsGeneralEnabled = !!(betConfig as any).puttsGeneral?.enabled;
   const girGeneralEnabled = !!(betConfig as any).girGeneral?.enabled;
@@ -2543,6 +2551,7 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
           <>
             {(culebrasResult || pinguinosResult || zoologicoResults.length > 0 || manchasSummary) && <div className="border-t-2 border-primary/40" />}
             <ConejaSection
+              startingHole={groupBetsStartingHole}
               conejaResult={conejaResult}
               players={conejaParticipants}
               scores={scores}
@@ -2935,7 +2944,7 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
               {/* Group result */}
               {stablefordGroupResults.length > 0 && (
                 <StablefordResultBlock
-                  startingHole={startingHole}
+                  startingHole={groupBetsStartingHole}
                   results={stablefordGroupResults}
                   amount={betConfig.stableford.amount ?? 100}
                   basePlayerId={basePlayerId}
@@ -2948,7 +2957,7 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
               {/* Global result */}
               {stablefordGlobalResults.length > 0 && (
                 <StablefordResultBlock
-                  startingHole={startingHole}
+                  startingHole={groupBetsStartingHole}
                   results={stablefordGlobalResults}
                   amount={betConfig.stableford.amount ?? 100}
                   basePlayerId={basePlayerId}
@@ -3127,6 +3136,7 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
       {/* ── ResultsCards Sprint 3 ── */}
       {wolfHook?.isActive && wolfHook.wolfConfig && (
         <WolfResultsCard
+          startingHole={groupBetsStartingHole}
           players={players}
           wolfConfig={wolfHook.wolfConfig}
           holeStates={wolfHook.holeStates}
@@ -3138,6 +3148,7 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
 
       {sixesHook?.isActive && sixesHook.sixesConfig && (
         <SixesResultsCard
+          startingHole={groupBetsStartingHole}
           players={players}
           sixesConfig={sixesHook.sixesConfig}
           scores={scores}
@@ -3169,7 +3180,7 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
 
       {ninesHook?.isActive && ninesHook.ninesConfig && (
         <NinesResultsCard
-          startingHole={startingHole}
+          startingHole={groupBetsStartingHole}
           players={players}
           ninesConfig={ninesHook.ninesConfig}
           scores={scores}
@@ -3187,14 +3198,13 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
         </SheetHeader>
         <div className="space-y-4 mt-4">
           {([1, 2, 3] as const).map(setNum => {
-            const ranges: Record<number, string> = { 1:'H1–6', 2:'H7–12', 3:'H13–18' };
             const set = sixesSets[setNum];
             const playerOpts = players.map(p => (
               <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
             ));
             return (
               <div key={setNum} className="space-y-2 border-b border-border pb-3">
-                <p className="text-sm font-semibold">Set {setNum} · {ranges[setNum]}</p>
+                <p className="text-sm font-semibold">Set {setNum} · H{getSetLabel(setNum, startingHole)}</p>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <p className="text-xs text-muted-foreground">{trs("Equipo 1")}</p>
@@ -3517,7 +3527,8 @@ export const getStablefordBilateralResult = (
   rival: Player,
   scores: Map<string, PlayerScore[]>,
   betConfig: BetConfig,
-  course: GolfCourse
+  course: GolfCourse,
+  startingHole: 1 | 10 = 1
 ): { amount: number } | null => {
   if (!betConfig.stableford?.enabled) return null;
 
@@ -3533,7 +3544,7 @@ export const getStablefordBilateralResult = (
       const pScores = scores.get(p.id) || [];
       const confirmed = pScores.filter(s => s.confirmed && s.strokes > 0);
       const hcp = playerHandicaps.find(ph => ph.playerId === p.id)?.handicap ?? p.handicap;
-      const strokesPerHole = calculateStrokesPerHole(hcp, course);
+      const strokesPerHole = calculateStrokesPerHole(hcp, course, startingHole);
 
       return confirmed.reduce((sum, s) => {
         const holePar = course.holes[s.holeNumber - 1]?.par || 4;

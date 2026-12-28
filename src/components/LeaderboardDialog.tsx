@@ -23,6 +23,7 @@ interface LeaderboardDialogProps {
   confirmedHoles: Set<number>;
   betConfig?: BetConfig;
   basePlayerId?: string;
+  startingHole?: 1 | 10;
 }
 
 interface LeaderboardEntry {
@@ -49,6 +50,7 @@ export const LeaderboardDialog: React.FC<LeaderboardDialogProps> = ({
   confirmedHoles,
   betConfig,
   basePlayerId,
+  startingHole = 1,
 }) => {
   const [sortMode, setSortMode] = useState<SortMode>('net');
 
@@ -98,7 +100,7 @@ export const LeaderboardDialog: React.FC<LeaderboardDialogProps> = ({
       }
 
       // Calculate strokes per hole based on effective handicap
-      const strokesPerHole = calculateStrokesPerHole(effectiveHandicap, course);
+      const strokesPerHole = calculateStrokesPerHole(effectiveHandicap, course, startingHole);
       
       let grossScore = 0;
       let netScore = 0;
@@ -120,7 +122,7 @@ export const LeaderboardDialog: React.FC<LeaderboardDialogProps> = ({
           stablefordHandicap = stablefordOverride.handicap;
         }
       }
-      const stablefordStrokesPerHole = calculateStrokesPerHole(stablefordHandicap, course);
+      const stablefordStrokesPerHole = calculateStrokesPerHole(stablefordHandicap, course, startingHole);
 
       for (let h = 1; h <= 18; h++) {
         const score = playerScores.find(s => s.holeNumber === h);
@@ -181,7 +183,7 @@ export const LeaderboardDialog: React.FC<LeaderboardDialogProps> = ({
       }
       return a.netVsPar - b.netVsPar;
     });
-  }, [players, playerGroups, scores, course, confirmedHoles, sortMode, betConfig]);
+  }, [players, playerGroups, scores, course, confirmedHoles, sortMode, betConfig, startingHole]);
 
   const stablefordEnabled = betConfig?.stableford?.enabled ?? false;
 

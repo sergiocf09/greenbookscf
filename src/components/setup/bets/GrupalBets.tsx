@@ -1,4 +1,5 @@
 import { trs } from '@/i18n/tr';
+import { getSetLabel } from '@/lib/handicapUtils';
 import React from 'react';
 import { BetConfig, Player, ConejaHandicapMode, StablefordPlayerConfig, DEFAULT_STABLEFORD_POINTS, ZooAnimalType, ZOO_ANIMALS, GroupBetScope, SkinsGrupalBetConfig, NinesBetInstance } from '@/types/golf';
 import { BetSection } from './BetSection';
@@ -22,6 +23,7 @@ interface GrupalBetsProps {
   onUpdateBet: <K extends keyof BetConfig>(betType: K, updates: Partial<BetConfig[K]>) => void;
   onUpdateConfig?: (config: BetConfig) => void;
   hasMultipleGroups?: boolean;
+  startingHole?: 1 | 10;
 }
 
 export const GrupalBets: React.FC<GrupalBetsProps> = ({
@@ -32,6 +34,7 @@ export const GrupalBets: React.FC<GrupalBetsProps> = ({
   onUpdateBet,
   onUpdateConfig,
   hasMultipleGroups = false,
+  startingHole = 1,
 }) => {
 
   const show = (betKey: string) => grupalBetHasParticipants(config, betKey, players);
@@ -86,7 +89,7 @@ export const GrupalBets: React.FC<GrupalBetsProps> = ({
             </div>
           </CollapsibleSubSection>
           <div className="text-[9px] text-muted-foreground mt-3 space-y-1">
-            <p><strong>Estructura:</strong>{' '}{trs("3 sets de 6 hoyos (1-6, 7-12, 13-18)")}</p>
+            <p><strong>Estructura:</strong>{' '}{trs("3 sets de 6 hoyos")} ({([1, 2, 3] as const).map(n => getSetLabel(n, startingHole)).join(', ')})</p>
             <p><strong>Pata:</strong> Ganador absoluto del hoyo gana pata; quien pierde un hoyo, pierde una pata</p>
             <p><strong>Coneja:</strong>{' '}{trs("Al cierre del set, quien tenga ≥1 pata cobra a todos los demás")}</p>
             <p><strong>{trs("Acumulación:")}</strong>{' '}{trs("Si nadie tiene pata al cierre, la coneja se acumula al siguiente set")}</p>

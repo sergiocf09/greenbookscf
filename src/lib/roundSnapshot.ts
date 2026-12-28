@@ -121,6 +121,8 @@ export interface SnapshotMeta {
   createdBy?: string | null; // organizer profileId
   /** Carritos front/back were settled in play order. Absent = settled as holes 1-9 / 10-18. */
   carritosByPlayOrder?: boolean;
+  /** Coneja, Sixes, Nines, Stableford, Skins Grupal and Loba used play-order sets/strokes. Absent = settled by hole number. */
+  groupBetsByPlayOrder?: boolean;
   integrityChecks?: {        // Results of pre-write integrity validation
     symmetryOk: boolean;
     zeroSumOk: boolean;
@@ -523,6 +525,7 @@ export function generateRoundSnapshot(
       betConfigVersion: 1,
       createdBy: undefined,
       carritosByPlayOrder: true,
+      groupBetsByPlayOrder: true,
       integrityChecks: {
         symmetryOk: integrityResult.symmetryOk,
         zeroSumOk: integrityResult.zeroSumOk,

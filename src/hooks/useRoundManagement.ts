@@ -222,7 +222,7 @@ export const useRoundManagement = ({
             const myPlayerKey = profile.id;
             const myScores = next.get(myPlayerKey);
             if (!myScores) return prev;
-            const strokesPerHole = calculateStrokesPerHole(finalHandicap, course);
+            const strokesPerHole = calculateStrokesPerHole(finalHandicap, course, roundState.startingHole);
             next.set(
               myPlayerKey,
               myScores.map((s, i) => ({
@@ -238,7 +238,7 @@ export const useRoundManagement = ({
         devError('Error applying USGA handicap:', err);
       }
     },
-    [profile, setPlayers, setScores, course]
+    [profile, setPlayers, setScores, course, roundState.startingHole]
   );
 
   const isValidBetType = useCallback(
@@ -649,7 +649,7 @@ export const useRoundManagement = ({
 
             restoredPlayers.forEach((player) => {
               const rpId = rpIdMap.get(player.id);
-              const strokesPerHole = calculateStrokesPerHole(player.handicap, courseData);
+              const strokesPerHole = calculateStrokesPerHole(player.handicap, courseData, activeRound.starting_hole === 10 ? 10 : 1);
 
               const playerScores: PlayerScore[] = Array.from({ length: 18 }, (_, i) => {
                 const holePar = courseData.holes[i]?.par || 4;
@@ -900,7 +900,7 @@ export const useRoundManagement = ({
       // Initialize scores locally
       const initialScores = new Map<string, PlayerScore[]>();
       players.forEach(player => {
-        const strokesPerHole = calculateStrokesPerHole(player.handicap, course);
+        const strokesPerHole = calculateStrokesPerHole(player.handicap, course, roundState.startingHole);
         const playerScores: PlayerScore[] = Array.from({ length: 18 }, (_, i) => {
           const holePar = course.holes[i]?.par || 4;
           return {
@@ -930,7 +930,7 @@ export const useRoundManagement = ({
     } finally {
       setIsLoading(false);
     }
-  }, [roundState.id, course, players, setScores]);
+  }, [roundState.id, roundState.startingHole, course, players, setScores]);
 
   // Close the scorecard (complete the round)
   // allBetResults from the UI is used as a fallback but we ALWAYS recalculate synchronously
@@ -1457,7 +1457,7 @@ export const useRoundManagement = ({
           const wolfPlayers = wolfConfig.participantIds.length > 0
             ? sanitizedPlayers.filter(p => wolfConfig.participantIds.includes(p.id))
             : sanitizedPlayers;
-          sprint3Summaries.push(...calculateWolfBets(wolfPlayers, wolfConfig, holeStates, confirmedScoresForClose, course));
+          sprint3Summaries.push(...calculateWolfBets(wolfPlayers, wolfConfig, holeStates, confirmedScoresForClose, course, roundState.startingHole));
           devLog(`[CLOSE] Wolf: ${sprint3Summaries.filter(s => s.betType === 'Wolf' && s.amount > 0).length} winning entries`);
         }
 
@@ -1489,7 +1489,7 @@ export const useRoundManagement = ({
             teamHandicaps: sixesBetInstanceForClose?.teamHandicaps,
             handicapConfig: sixesBetInstanceForClose?.handicapConfig,
           };
-          sprint3Summaries.push(...calculateSixesBets(sanitizedPlayers, confirmedScoresForClose, sixesConfig, course, sixesBetInstanceForClose?.teamHandicaps));
+          sprint3Summaries.push(...calculateSixesBets(sanitizedPlayers, confirmedScoresForClose, sixesConfig, course, sixesBetInstanceForClose?.teamHandicaps, roundState.startingHole));
           devLog(`[CLOSE] Sixes: ${sprint3Summaries.filter(s => s.betType === 'Sixes' && s.amount > 0).length} winning entries`);
         }
 
@@ -1534,7 +1534,7 @@ export const useRoundManagement = ({
             playerIds: ninesCfgRow.player_ids,
             playerHandicaps: (ninesCfgRow.player_handicaps as Record<string, number>) ?? undefined,
           };
-          sprint3Summaries.push(...calculateNinesBets(sanitizedPlayers, confirmedScoresForClose, ninesConfig, course));
+          sprint3Summaries.push(...calculateNinesBets(sanitizedPlayers, confirmedScoresForClose, ninesConfig, course, roundState.startingHole));
           devLog(`[CLOSE] Nines: ${sprint3Summaries.filter(s => s.betType === 'Nines' && s.amount > 0).length} winning entries`);
         }
 

@@ -1,19 +1,22 @@
 import React from 'react';
 import { Player, SixesConfig } from '@/types/golf';
+import { getSixHoleSets } from '@/lib/handicapUtils';
 import { Badge } from '@/components/ui/badge';
 
 interface SixesActiveBadgeProps {
   currentHole: number;
   sixesConfig: SixesConfig;
   players: Player[];
+  startingHole?: 1 | 10;
 }
 
 export const SixesActiveBadge: React.FC<SixesActiveBadgeProps> = ({
   currentHole,
   sixesConfig,
   players,
+  startingHole = 1,
 }) => {
-  const setNum = currentHole <= 6 ? 1 : currentHole <= 12 ? 2 : 3;
+  const setNum = getSixHoleSets(startingHole).findIndex(holes => holes.includes(currentHole)) + 1;
   const assignment = sixesConfig.sets?.find(s => s.setNumber === setNum);
   if (!assignment) return null;
 

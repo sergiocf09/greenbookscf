@@ -22,7 +22,7 @@ export const distributeNinesPoints = (
 
 export const buildNinesHoleDetails = (
   players: Player[], scores: Map<string,PlayerScore[]>,
-  config: NinesConfig, course: GolfCourse
+  config: NinesConfig, course: GolfCourse, startingHole: 1 | 10 = 1
 ): NinesHoleDetail[] => {
   if (!config?.playerIds?.length) return [];
   const participants = config.playerIds.map(id => players.find(p => p.id === id)).filter((p): p is Player => !!p);
@@ -32,7 +32,7 @@ export const buildNinesHoleDetails = (
   for (let h = 1; h <= 18; h++) {
     const netScores = participants.map(p => {
       const hcp = config.playerHandicaps?.[p.id] ?? p.handicap;
-      const sp = calculateStrokesPerHole(hcp, course);
+      const sp = calculateStrokesPerHole(hcp, course, startingHole);
       const hs = (scores.get(p.id) ?? []).find(s => s.confirmed && s.holeNumber === h);
       if (!hs?.strokes) return null;
       return { id: p.id, net: hs.strokes - (sp[h - 1] ?? 0) };
@@ -45,7 +45,7 @@ export const buildNinesHoleDetails = (
 
     const playerScores = participants.map(p => {
       const hcp = config.playerHandicaps?.[p.id] ?? p.handicap;
-      const sp = calculateStrokesPerHole(hcp, course);
+      const sp = calculateStrokesPerHole(hcp, course, startingHole);
       const hs = (scores.get(p.id) ?? []).find(s => s.holeNumber === h);
       const gross = hs?.strokes ?? 0;
       const strokes = sp[h - 1] ?? 0;
@@ -71,10 +71,10 @@ export const calculateNinesPlayerSummaries = (
 
 export const calculateNinesBets = (
   players: Player[], scores: Map<string,PlayerScore[]>,
-  config: NinesConfig, course: GolfCourse
+  config: NinesConfig, course: GolfCourse, startingHole: 1 | 10 = 1
 ): BetSummary[] => {
   if (!config?.playerIds?.length) return [];
-  const details = buildNinesHoleDetails(players, scores, config, course);
+  const details = buildNinesHoleDetails(players, scores, config, course, startingHole);
   const summaries = calculateNinesPlayerSummaries(players, details, config);
   const betSummaries: BetSummary[] = [];
   for (let i = 0; i < summaries.length; i++) {

@@ -109,7 +109,7 @@ export const calculateAllBets = (
       );
       if (participatingPlayers.length < 2) return;
 
-      const conejaBets = calculateConejaBets(participatingPlayers, scores, course, resolvedConfig, confirmedHoles);
+      const conejaBets = calculateConejaBets(participatingPlayers, scores, course, resolvedConfig, confirmedHoles, startingHole);
       conejaBets.forEach(bet => {
         conejaSummaries.push({
           playerId: bet.winnerId,
@@ -151,7 +151,7 @@ export const calculateAllBets = (
     ...conejaSummaries,
     ...calculatePuttsBets(players, scores, config, startingHole),
     ...calculateSideBets(players, config),
-    ...calculateStablefordBets(players, scores, config, course),
+    ...calculateStablefordBets(players, scores, config, course, startingHole),
     ...calculateTeamPressuresBets(players, scores, config, course, startingHole),
     ...calculateCarritosBets(players, scores, config, course, startingHole),
     ...calculateSkinsGrupalBets(players, scores, config, course, startingHole),

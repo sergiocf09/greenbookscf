@@ -39,7 +39,7 @@ export const calculateSkinsGrupalBets = (
     const getNetScore = (playerId: string, holeNum: number): number | null => {
       const ph = resolvedCfg.playerHandicaps?.find(h => h.playerId === playerId);
       const hcp = ph?.handicap ?? players.find(p => p.id === playerId)?.handicap ?? 0;
-      const strokesPerHole = calculateStrokesPerHole(hcp, course);
+      const strokesPerHole = calculateStrokesPerHole(hcp, course, startingHole);
       const playerScores = scores.get(playerId) || [];
       const score = playerScores.find(s => s.confirmed && s.holeNumber === holeNum);
       if (!score || !score.strokes) return null;

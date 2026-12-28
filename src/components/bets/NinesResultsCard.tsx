@@ -58,7 +58,7 @@ export const NinesResultsCard: React.FC<NinesResultsCardProps> = ({
       return { summaries: [] as PlayerPointsSummary[], holeData: [] as HolePointData[] };
     }
     if (activePlayers.length === 3) {
-      const details = buildNinesHoleDetails(activePlayers, scores, ninesConfig, course);
+      const details = buildNinesHoleDetails(activePlayers, scores, ninesConfig, course, startingHole);
       const rawSums = calculateNinesPlayerSummaries(activePlayers, details, ninesConfig);
       const hd: HolePointData[] = details.map(d => ({
         holeNumber: d.holeNumber,
@@ -93,7 +93,7 @@ export const NinesResultsCard: React.FC<NinesResultsCardProps> = ({
       const activeThree = activePlayers.filter(p => p.id !== restingPlayer.id);
       const netScores = activeThree.map(p => {
         const hcp = ninesConfig.playerHandicaps?.[p.id] ?? p.handicap;
-        const sp = calculateStrokesPerHole(hcp, course);
+        const sp = calculateStrokesPerHole(hcp, course, startingHole);
         const hs = (scores.get(p.id) ?? []).find(s => s.confirmed && s.holeNumber === h);
         if (!hs?.strokes) return null;
         return { id: p.id, net: hs.strokes - (sp[h - 1] ?? 0) };
@@ -123,11 +123,11 @@ export const NinesResultsCard: React.FC<NinesResultsCardProps> = ({
     })).sort((a, b) => b.totalPoints - a.totalPoints);
 
     return { summaries: sums, holeData: hd };
-  }, [activePlayers, scores, ninesConfig, course, missingIds, nines]);
+  }, [activePlayers, scores, ninesConfig, course, missingIds, nines, startingHole]);
 
   const bets = useMemo(() => {
     if (activePlayers.length === 3) {
-      return calculateNinesBets(activePlayers, scores, ninesConfig, course);
+      return calculateNinesBets(activePlayers, scores, ninesConfig, course, startingHole);
     }
     const betSummaries: { playerId: string; vsPlayer: string; amount: number; description: string }[] = [];
     for (let i = 0; i < summaries.length; i++) {
@@ -141,14 +141,14 @@ export const NinesResultsCard: React.FC<NinesResultsCardProps> = ({
       }
     }
     return betSummaries;
-  }, [activePlayers, scores, ninesConfig, course, summaries]);
+  }, [activePlayers, scores, ninesConfig, course, summaries, startingHole]);
 
   // Per-player net balance
   const playerBalances = useMemo(() => {
     const balances = new Map<string, number>();
     activePlayers.forEach(p => balances.set(p.id, 0));
     if (activePlayers.length === 3) {
-      const fullBets = calculateNinesBets(activePlayers, scores, ninesConfig, course);
+      const fullBets = calculateNinesBets(activePlayers, scores, ninesConfig, course, startingHole);
       fullBets.forEach(b => balances.set(b.playerId, (balances.get(b.playerId) ?? 0) + b.amount));
     } else {
       bets.forEach(b => {
@@ -157,7 +157,7 @@ export const NinesResultsCard: React.FC<NinesResultsCardProps> = ({
       });
     }
     return balances;
-  }, [activePlayers, bets, scores, ninesConfig, course]);
+  }, [activePlayers, bets, scores, ninesConfig, course, startingHole]);
 
   const totalBalance = playerBalances.get(basePlayerId) ?? 0;
 
@@ -166,10 +166,10 @@ export const NinesResultsCard: React.FC<NinesResultsCardProps> = ({
     const map = new Map<string, number[]>();
     activePlayers.forEach(p => {
       const hcp = ninesConfig.playerHandicaps?.[p.id] ?? p.handicap;
-      map.set(p.id, calculateStrokesPerHole(hcp, course));
+      map.set(p.id, calculateStrokesPerHole(hcp, course, startingHole));
     });
     return map;
-  }, [activePlayers, ninesConfig.playerHandicaps, course]);
+  }, [activePlayers, ninesConfig.playerHandicaps, course, startingHole]);
 
   const disambiguated = useMemo(() => disambiguateInitials(activePlayers), [activePlayers]);
   const getPlayerAbbr = (p: Player) => disambiguated.get(p.id) || p.initials;

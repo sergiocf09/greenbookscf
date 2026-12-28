@@ -9,7 +9,8 @@ export const calculateStablefordBets = (
   players: Player[],
   scores: Map<string, PlayerScore[]>,
   config: BetConfig,
-  course: GolfCourse
+  course: GolfCourse,
+  startingHole: 1 | 10 = 1
 ): BetSummary[] => {
   if (!config.stableford?.enabled || players.length < 2) return [];
   
@@ -27,7 +28,7 @@ export const calculateStablefordBets = (
     
     const playerHcp = playerHandicaps.find(ph => ph.playerId === player.id);
     const handicap = playerHcp?.handicap ?? player.handicap;
-    const strokesPerHole = calculateStrokesPerHole(handicap, course);
+    const strokesPerHole = calculateStrokesPerHole(handicap, course, startingHole);
     
     let totalPoints = 0;
     confirmedScores.forEach(score => {

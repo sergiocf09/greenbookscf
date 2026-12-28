@@ -167,7 +167,7 @@ export const useWolf = (roundId: string | null, players: Player[]) => {
           // We need course data - fetch it
           const { data: round } = await supabase
             .from('rounds')
-            .select('course_id')
+            .select('course_id, starting_hole')
             .eq('id', roundId)
             .single();
           if (round) {
@@ -214,7 +214,7 @@ export const useWolf = (roundId: string | null, players: Player[]) => {
                   strokesReceived: 0,
                 })));
               });
-              const resolved = resolveWolfHole(wolfTeam, rivalTeam, holeNumber, players, playerScoresMap, course as any, wolfConfig);
+              const resolved = resolveWolfHole(wolfTeam, rivalTeam, holeNumber, players, playerScoresMap, course as any, wolfConfig, round.starting_hole === 10 ? 10 : 1);
               const result = resolved.winner === 'wolf' ? 'won' : resolved.winner === 'rival' ? 'lost' : 'tied';
               await supabase.from('wolf_hole_state').update({
                 result,
@@ -253,7 +253,7 @@ export const useWolf = (roundId: string | null, players: Player[]) => {
       ? players.filter(p => wolfConfig.participantIds?.includes(p.id))
       : players;
     const rivalTeam = participantPlayers.filter(p => !wolfTeam.includes(p.id)).map(p => p.id);
-    const { data: round } = await supabase.from('rounds').select('course_id').eq('id', roundId).single();
+    const { data: round } = await supabase.from('rounds').select('course_id, starting_hole').eq('id', roundId).single();
     if (!round) return;
     const { data: courseHoles } = await supabase.from('course_holes').select('*').eq('course_id', round.course_id).order('hole_number');
     if (!courseHoles?.length) return;
@@ -273,7 +273,7 @@ export const useWolf = (roundId: string | null, players: Player[]) => {
       const rpScores = holeScores.filter(s => s.round_player_id === rp.id);
       playerScoresMap.set(pid, rpScores.map(s => ({ holeNumber, strokes: s.strokes ?? 0, confirmed: s.confirmed, putts: 0, markers: {}, strokesReceived: 0 })));
     }
-    const resolved = resolveWolfHole(wolfTeam, rivalTeam, holeNumber, players, playerScoresMap, course as any, wolfConfig);
+    const resolved = resolveWolfHole(wolfTeam, rivalTeam, holeNumber, players, playerScoresMap, course as any, wolfConfig, round.starting_hole === 10 ? 10 : 1);
     const result = resolved.winner === 'wolf' ? 'won' : resolved.winner === 'rival' ? 'lost' : 'tied';
     await supabase.from('wolf_hole_state').update({ result, updated_at: new Date().toISOString() }).eq('round_id', roundId).eq('hole_number', holeNumber);
     await fetchData();

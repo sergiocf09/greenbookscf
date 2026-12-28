@@ -547,7 +547,7 @@ export function AppDialogs(props: AppDialogsProps) {
 
               for (const s of newScores) {
                 const idx = updated.findIndex(x => x.holeNumber === s.holeNumber);
-                const strokesPerHole = calculateStrokesPerHole(quickScorePlayer.handicap, course);
+                const strokesPerHole = calculateStrokesPerHole(quickScorePlayer.handicap, course, startingHole);
                 const strokesReceived = strokesPerHole[s.holeNumber - 1] || 0;
 
                 const scoreData: PlayerScore = {
@@ -574,7 +574,7 @@ export function AppDialogs(props: AppDialogsProps) {
 
             // Persist to database
             if (rpId && roundState.id) {
-              const strokesPerHole = calculateStrokesPerHole(quickScorePlayer.handicap, course);
+              const strokesPerHole = calculateStrokesPerHole(quickScorePlayer.handicap, course, startingHole);
               const scoreRecords = newScores.map(s => ({
                 round_player_id: rpId,
                 hole_number: s.holeNumber,

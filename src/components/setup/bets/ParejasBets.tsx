@@ -748,7 +748,7 @@ export const ParejasBets: React.FC<ParejasBetsProps> = ({
         ) : (
           <>
             {config.sixesBets!.map((bet, idx) => (
-              <SixesBetCard key={bet.id} index={idx} bet={bet} players={players} playerOptions={sixesOptions}
+              <SixesBetCard startingHole={startingHole} key={bet.id} index={idx} bet={bet} players={players} playerOptions={sixesOptions}
                 bilateralHandicaps={config.bilateralHandicaps}
                 getStrokesForLocalPair={getStrokesForLocalPair}
                 getLocalPairStrokeState={getLocalPairStrokeState}
@@ -1890,7 +1890,7 @@ const CarritosCard: React.FC<CarritosCardProps> = ({
 /* ─── Shared Handicap Mode Selector ─── */
 // Import the team differential and sliding functions
 import { BilateralHandicap } from '@/types/golf';
-import { calcTeamDifferential as calcTeamDifferentialFn, calcSlidingTeamDifferential as calcSlidingTeamDifferentialFn } from '@/lib/handicapUtils';
+import { getSetLabel, calcTeamDifferential as calcTeamDifferentialFn, calcSlidingTeamDifferential as calcSlidingTeamDifferentialFn } from '@/lib/handicapUtils';
 
 const HANDICAP_MODE_LABELS: Record<string, string> = {
   individual: 'Full Hándicap',
@@ -2088,6 +2088,7 @@ const HandicapModeSelector: React.FC<{
 /* ─── Sixes Bet Card ─── */
 const SixesBetCard: React.FC<{
   index: number;
+  startingHole: 1 | 10;
   bet: SixesBetInstance;
   players: Player[];
   playerOptions: { value: string; label: string }[];
@@ -2096,7 +2097,7 @@ const SixesBetCard: React.FC<{
   bilateralHandicaps?: BilateralHandicap[];
   getStrokesForLocalPair?: (localIdA: string, localIdB: string) => number;
   getLocalPairStrokeState?: (localIdA: string, localIdB: string) => { strokes: number; hasExplicitOverride: boolean };
-}> = ({ index, bet, players, playerOptions, onUpdate, onRemove, bilateralHandicaps, getStrokesForLocalPair, getLocalPairStrokeState }) => {
+}> = ({ index, startingHole, bet, players, playerOptions, onUpdate, onRemove, bilateralHandicaps, getStrokesForLocalPair, getLocalPairStrokeState }) => {
   const set1 = (bet.sets ?? []).find(s => s.setNumber === 1);
   const allPlayerIds = set1 ? [...set1.team1, ...set1.team2].filter(Boolean) : [];
   const th = bet.teamHandicaps ?? {};
@@ -2181,17 +2182,17 @@ const SixesBetCard: React.FC<{
     {bet.usePerSetAmounts && (
       <div className="space-y-2 p-2 bg-muted/30 rounded-lg">
         <AmountInput
-          label="Set 1 · H1–6"
+          label={`Set 1 · H${getSetLabel(1, startingHole)}`}
           value={bet.set1Amount ?? bet.amount}
           onChange={(v) => onUpdate({ set1Amount: v })}
         />
         <AmountInput
-          label="Set 2 · H7–12"
+          label={`Set 2 · H${getSetLabel(2, startingHole)}`}
           value={bet.set2Amount ?? bet.amount}
           onChange={(v) => onUpdate({ set2Amount: v })}
         />
         <AmountInput
-          label="Set 3 · H13–18"
+          label={`Set 3 · H${getSetLabel(3, startingHole)}`}
           value={bet.set3Amount ?? bet.amount}
           onChange={(v) => onUpdate({ set3Amount: v })}
         />
@@ -2208,7 +2209,7 @@ const SixesBetCard: React.FC<{
           <>
             {/* Set 1 - always editable */}
             <div className="space-y-2 p-2 rounded-lg bg-muted/30">
-              <Label className="text-[10px] font-semibold text-primary">{trs("Set 1 · H1–6")}</Label>
+              <Label className="text-[10px] font-semibold text-primary">Set 1 · H{getSetLabel(1, startingHole)}</Label>
               <TeamColumns teamA={set1?.team1 ?? ['', '']} teamB={set1?.team2 ?? ['', '']}
                 allPlayerOptions={playerOptions.length === 4 ? playerOptions : undefined}
                 onShuffleTeams={(a, b) => {
@@ -2261,10 +2262,9 @@ const SixesBetCard: React.FC<{
                 <div className="grid grid-cols-3 gap-1 text-[9px] text-center">
                   {([1, 2, 3] as const).map(setNum => {
                     const assignment = (bet.sets ?? []).find(s => s.setNumber === setNum);
-                    const ranges: Record<number, string> = { 1: 'H1–6', 2: 'H7–12', 3: 'H13–18' };
                     return (
                       <div key={setNum} className="bg-background rounded p-1.5">
-                        <div className="font-semibold text-primary">{ranges[setNum]}</div>
+                        <div className="font-semibold text-primary">H{getSetLabel(setNum, startingHole)}</div>
                         <div>{gn(assignment?.team1[0] ?? '')}+{gn(assignment?.team1[1] ?? '')}</div>
                         <div className="text-muted-foreground">{trs("vs")}</div>
                         <div>{gn(assignment?.team2[0] ?? '')}+{gn(assignment?.team2[1] ?? '')}</div>
@@ -2357,17 +2357,17 @@ const VegasBetCard: React.FC<{
     {bet.useSegmentAmounts && bet.variant === 'rotating' && (
       <div className="space-y-2 p-2 bg-muted/30 rounded-lg">
         <AmountInput
-          label="Set 1 · H1–6"
+          label={`Set 1 · H${getSetLabel(1, startingHole)}`}
           value={bet.set1Amount ?? bet.valuePerPoint}
           onChange={(v) => onUpdate({ set1Amount: v })}
         />
         <AmountInput
-          label="Set 2 · H7–12"
+          label={`Set 2 · H${getSetLabel(2, startingHole)}`}
           value={bet.set2Amount ?? bet.valuePerPoint}
           onChange={(v) => onUpdate({ set2Amount: v })}
         />
         <AmountInput
-          label="Set 3 · H13–18"
+          label={`Set 3 · H${getSetLabel(3, startingHole)}`}
           value={bet.set3Amount ?? bet.valuePerPoint}
           onChange={(v) => onUpdate({ set3Amount: v })}
         />
@@ -2426,19 +2426,19 @@ const VegasBetCard: React.FC<{
           <Label className="text-[9px] font-semibold text-muted-foreground">{trs("Rotación automática")}</Label>
           <div className="grid grid-cols-3 gap-1 text-[9px] text-center">
             <div className="bg-background rounded p-1">
-              <div className="font-semibold text-primary">{trs("H1–6")}</div>
+              <div className="font-semibold text-primary">H{getSetLabel(1, startingHole)}</div>
               <div>{A}+{B}</div>
               <div className="text-muted-foreground">{trs("vs")}</div>
               <div>{C}+{D}</div>
             </div>
             <div className="bg-background rounded p-1">
-              <div className="font-semibold text-primary">{trs("H7–12")}</div>
+              <div className="font-semibold text-primary">H{getSetLabel(2, startingHole)}</div>
               <div>{A}+{C}</div>
               <div className="text-muted-foreground">{trs("vs")}</div>
               <div>{B}+{D}</div>
             </div>
             <div className="bg-background rounded p-1">
-              <div className="font-semibold text-primary">{trs("H13–18")}</div>
+              <div className="font-semibold text-primary">H{getSetLabel(3, startingHole)}</div>
               <div>{A}+{D}</div>
               <div className="text-muted-foreground">{trs("vs")}</div>
               <div>{B}+{C}</div>

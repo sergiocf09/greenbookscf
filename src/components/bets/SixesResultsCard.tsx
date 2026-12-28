@@ -5,6 +5,7 @@ import { Player, PlayerScore, GolfCourse, SixesConfig } from '@/types/golf';
 import { disambiguateInitials, disambiguateShortNames, formatPlayerName } from '@/lib/playerInput';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { buildSixesSetResults, calculateSixesBets } from '@/lib/bets/sixes';
+import { getSetLabel, getSixHoleSets } from '@/lib/handicapUtils';
 import { fmtMoney } from '@/lib/formatMoney';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,10 +24,11 @@ interface SixesResultsCardProps {
   onConfigureSets?: () => void;
   isDisabled?: boolean;
   onToggleDisabled?: () => void;
+  startingHole?: 1 | 10;
 }
 
 export const SixesResultsCard: React.FC<SixesResultsCardProps> = ({
-  players, sixesConfig, scores, course, basePlayerId, isDisabled, onToggleDisabled,
+  players, sixesConfig, scores, course, basePlayerId, isDisabled, onToggleDisabled, startingHole = 1,
 }) => {
   const { t } = useTranslation();
   const [expandedSet, setExpandedSet] = useState<number | null>(null);
@@ -49,8 +51,8 @@ export const SixesResultsCard: React.FC<SixesResultsCardProps> = ({
     return [...referencedIds].filter(id => !players.find(p => p.id === id));
   }, [players, sixesConfig.sets]);
 
-  const setResults = useMemo(() => missingPlayerIds.length > 0 ? [] : buildSixesSetResults(players, scores, sixesConfig, course, sixesConfig.teamHandicaps), [players, scores, sixesConfig, course, missingPlayerIds]);
-  const bets = useMemo(() => missingPlayerIds.length > 0 ? [] : calculateSixesBets(players, scores, sixesConfig, course, sixesConfig.teamHandicaps), [players, scores, sixesConfig, course, missingPlayerIds]);
+  const setResults = useMemo(() => missingPlayerIds.length > 0 ? [] : buildSixesSetResults(players, scores, sixesConfig, course, sixesConfig.teamHandicaps, startingHole), [startingHole, players, scores, sixesConfig, course, missingPlayerIds]);
+  const bets = useMemo(() => missingPlayerIds.length > 0 ? [] : calculateSixesBets(players, scores, sixesConfig, course, sixesConfig.teamHandicaps, startingHole), [startingHole, players, scores, sixesConfig, course, missingPlayerIds]);
 
   const shortNames = useMemo(() => disambiguateShortNames(players), [players]);
   const sixesParticipants = useMemo(() => {
@@ -59,14 +61,12 @@ export const SixesResultsCard: React.FC<SixesResultsCardProps> = ({
     return players.filter(p => ids.has(p.id));
   }, [players, sixesConfig.sets]);
 
-  const SET_HOLE_RANGES: Record<number, [number, number]> = { 1: [1, 6], 2: [7, 12], 3: [13, 18] };
   const hcpSegments = useMemo(() => {
     return ([1, 2, 3] as const)
       .map(setNum => {
         const s = (sixesConfig.sets ?? []).find(x => x.setNumber === setNum);
         if (!s) return null;
-        const [start, end] = SET_HOLE_RANGES[setNum];
-        const holes = Array.from({ length: end - start + 1 }, (_, i) => start + i);
+        const holes = getSixHoleSets(startingHole)[setNum - 1];
         const pick = (ids: string[]) => ids.map(id => players.find(p => p.id === id)).filter((p): p is typeof players[number] => !!p);
         const teamA = pick([...s.team1]);
         const teamB = pick([...s.team2]);
@@ -74,7 +74,7 @@ export const SixesResultsCard: React.FC<SixesResultsCardProps> = ({
         return { label: `${trs("Tramo")} ${setNum}`, holes, teamA, teamB, teamALabel: trs('Equipo 1'), teamBLabel: trs('Equipo 2') };
       })
       .filter((s): s is NonNullable<typeof s> => s !== null);
-  }, [players, sixesConfig.sets]);
+  }, [players, sixesConfig.sets, startingHole]);
 
 
   const getShortName = (id: string) => shortNames.get(id) ?? players.find(p => p.id === id)?.name?.split(' ')[0] ?? '?';
@@ -132,8 +132,6 @@ export const SixesResultsCard: React.FC<SixesResultsCardProps> = ({
     );
   }
 
-  const SET_LABELS: Record<number, string> = { 1: '1–6', 2: '7–12', 3: '13–18' };
-
   const sixesScoringLabel = sixesConfig.scoringMode === 'lowBall' ? 'Bola Baja' : sixesConfig.scoringMode === 'lowHighBall' ? 'BB + BA' : 'Score Neto';
   const sixesCobroLabel = sixesConfig.cobro === 'per_hole' ? 'Por Hoyo' : 'Por Set';
   const sixesSummary = [
@@ -157,6 +155,7 @@ export const SixesResultsCard: React.FC<SixesResultsCardProps> = ({
               title={`Sixes — ${t('dashboard.handicaps')}`}
               modalityLine={`${sixesScoringLabel} · ${sixesCobroLabel}`}
               course={course}
+              startingHole={startingHole}
               segments={hcpSegments}
               note={trs("El total de golpes de cada jugador es el mismo en los tres tramos, pero los golpes caen en los hoyos según el índice del campo, por lo que cada tramo puede tener ventajas distintas.")}
             />
@@ -208,7 +207,7 @@ export const SixesResultsCard: React.FC<SixesResultsCardProps> = ({
                 onClick={() => setExpandedSet(isExpanded ? null : sr.setNumber)}
               >
                 <div className="text-[11px] text-muted-foreground font-medium text-center mb-1">
-                  H{SET_LABELS[sr.setNumber]}
+                  H{getSetLabel(sr.setNumber, startingHole)}
                 </div>
                 <div className="flex items-center justify-center gap-1">
                   <div className="flex flex-col items-start">
@@ -240,7 +239,7 @@ export const SixesResultsCard: React.FC<SixesResultsCardProps> = ({
           return (
             <div className="bg-muted/30 rounded-lg p-2 space-y-1">
               <div className="text-[10px] text-muted-foreground text-center mb-1">
-                Set H{SET_LABELS[sr.setNumber]} · {t('dashboard.tapHoleDetail')}
+                Set H{getSetLabel(sr.setNumber, startingHole)} · {t('dashboard.tapHoleDetail')}
               </div>
               <div className="grid grid-cols-6 gap-1">
                 {sr.holeDetails.map(hd => {

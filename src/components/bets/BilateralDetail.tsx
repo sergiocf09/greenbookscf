@@ -1430,7 +1430,7 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
         const conejaPlayers = (conejaParticipantIds && conejaParticipantIds.length > 0)
           ? groupPlayers.filter(p => conejaParticipantIds.includes(p.id))
           : groupPlayers;
-        const conejaBets = calculateConejaBets(conejaPlayers, confirmedScores, course, effectiveBetConfig, confirmedHoles);
+        const conejaBets = calculateConejaBets(conejaPlayers, confirmedScores, course, effectiveBetConfig, confirmedHoles, startingHole);
         
         const playerWinsFromRival = conejaBets
           .filter(b => b.winnerId === player.id && b.loserId === rival.id)
@@ -1635,7 +1635,8 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
             rivalWithGroup,
             confirmedScores,
             betConfig,
-            course
+            course,
+            startingHole
           );
           
           if (stablefordResult) {

@@ -202,7 +202,7 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
         const wolfTeam = [holeState.wolfPlayerId, ...holeState.partnerIds];
         const rivalTeam = players.filter(p => !wolfTeam.includes(p.id)).map(p => p.id);
         const resolved = resolveWolfHole(
-          wolfTeam, rivalTeam, holeNumber, players, scores, course, wolfConfig
+          wolfTeam, rivalTeam, holeNumber, players, scores, course, wolfConfig, startingHole
         );
         const result = resolved.winner === 'wolf' ? 'won'
           : resolved.winner === 'rival' ? 'lost' : 'tied';
@@ -224,7 +224,7 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
     if (next !== null) {
       setTimeout(() => setCurrentHole(next), 350);
     }
-  }, [displayPlayers, confirmHole, isHoleConfirmedForDisplayGroup, setCurrentHole, onWolfResolve, onWolfRecalculate, wolfConfig, wolfHoleStates, players, scores, course, activeHoles]);
+  }, [displayPlayers, confirmHole, isHoleConfirmedForDisplayGroup, setCurrentHole, onWolfResolve, onWolfRecalculate, wolfConfig, wolfHoleStates, players, scores, course, activeHoles, startingHole]);
 
   // Wolf: check if decision is needed before confirming
   const wolfEnabled = !!(betConfig?.wolfSetup?.enabled);
@@ -261,6 +261,7 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
         <SixesActiveBadge
           currentHole={currentHole}
           sixesConfig={sixesConfig}
+          startingHole={startingHole}
           players={displayPlayers}
         />
       )}
@@ -283,7 +284,7 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
         if (isRedemptionHole && wolfHoleStates) {
           const pnl = new Map<string, number>();
           players.filter(p => !wolfParticipants.length || wolfParticipants.includes(p.id)).forEach(p => pnl.set(p.id, 0));
-          calculateWolfBets(players, wolfConfig, wolfHoleStates.filter(s => s.holeNumber <= 17), scores, course).forEach(bet => {
+          calculateWolfBets(players, wolfConfig, wolfHoleStates.filter(s => s.holeNumber <= 17), scores, course, startingHole).forEach(bet => {
             pnl.set(bet.playerId, (pnl.get(bet.playerId) ?? 0) + bet.amount);
           });
           const sorted = [...pnl.entries()].sort((a, b) => a[1] - b[1]);
@@ -300,7 +301,7 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
         if (storedState && storedState.result !== null && course) {
           const wolfTeam = [storedState.wolfPlayerId, ...storedState.partnerIds];
           const rivalTeam = players.filter(p => !wolfTeam.includes(p.id)).map(p => p.id);
-          const resolved = resolveWolfHole(wolfTeam, rivalTeam, currentHole, players, scores, course, wolfConfig);
+          const resolved = resolveWolfHole(wolfTeam, rivalTeam, currentHole, players, scores, course, wolfConfig, startingHole);
           const liveResult = resolved.winner === 'wolf' ? 'won' : resolved.winner === 'rival' ? 'lost' : 'tied';
           if (liveResult !== storedState.result) existingState = { ...storedState, result: liveResult };
         }

@@ -756,6 +756,7 @@ const Index = () => {
     roundPlayerIds,
     setScores,
     setConfirmedHoles,
+    startingHole,
   });
 
   // Track if we've done initial navigation after restore
@@ -1319,7 +1320,7 @@ const Index = () => {
   // Initialize scores for a single player
   const initializePlayerScores = useCallback((player: Player): PlayerScore[] => {
     if (!course) return [];
-    const strokesPerHole = calculateStrokesPerHole(player.handicap, course);
+    const strokesPerHole = calculateStrokesPerHole(player.handicap, course, startingHole);
     return Array.from({ length: 18 }, (_, i) => {
       const holePar = course.holes[i]?.par || 4;
       return {
@@ -1333,7 +1334,7 @@ const Index = () => {
         confirmed: false,
       };
     });
-  }, [course]);
+  }, [course, startingHole]);
 
   // Initialize scores locally (for when continuing or starting)
   const initializeScores = useCallback(() => {
@@ -1360,7 +1361,7 @@ const Index = () => {
           return;
         }
 
-        const strokesPerHole = calculateStrokesPerHole(player.handicap, course);
+        const strokesPerHole = calculateStrokesPerHole(player.handicap, course, startingHole);
 
         const updated = existingScores.map(s => {
           const holeInfo = course.holes.find(h => h.number === s.holeNumber);
@@ -1390,6 +1391,26 @@ const Index = () => {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [course?.id]);
+
+  // The odd extra stroke follows the first nine played: refresh it (never the
+  // captured strokes) when the starting hole changes.
+  useEffect(() => {
+    if (!course) return;
+    setScores(prev => {
+      const next = new Map(prev);
+      players.forEach(player => {
+        const existing = prev.get(player.id);
+        if (!existing?.length) return;
+        const strokesPerHole = calculateStrokesPerHole(player.handicap, course, startingHole);
+        next.set(player.id, existing.map(s => {
+          const strokesReceived = strokesPerHole[s.holeNumber - 1] || 0;
+          return { ...s, strokesReceived, netScore: s.strokes - strokesReceived };
+        }));
+      });
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startingHole]);
 
   // Handle global tee color change - propagate ONLY to players without an explicit tee.
   // Players that already have a tee defined (individual selection) MUST be preserved,
@@ -1685,7 +1706,7 @@ const Index = () => {
 
         // 5) Initialize hole scores only if course is available
         if (course) {
-          const strokesPerHole = calculateStrokesPerHole(playerData.handicap ?? 0, course);
+          const strokesPerHole = calculateStrokesPerHole(playerData.handicap ?? 0, course, startingHole);
           const newPlayerScores: PlayerScore[] = Array.from({ length: 18 }, (_, i) => {
             const holeNumber = i + 1;
             const holePar = course.holes[i]?.par || 4;
@@ -1766,7 +1787,7 @@ const Index = () => {
         toast.error(`${trs("Error al agregar")} ${playerData.name}`);
       }
     }
-  }, [players, teeColor, roundState.id, roundState.groupId, course, roundPlayerIds, playerGroups, initializeHandicapsForNewPlayer, setRoundPlayerIds]);
+  }, [players, teeColor, roundState.id, roundState.groupId, course, roundPlayerIds, playerGroups, initializeHandicapsForNewPlayer, setRoundPlayerIds, startingHole]);
 
   // Add players from friends to a SPECIFIC additional group
   const handleAddPlayersFromFriendsToGroup = useCallback(async (
@@ -1837,7 +1858,7 @@ const Index = () => {
 
         // Initialize hole scores if course available
         if (course) {
-          const strokesPerHole = calculateStrokesPerHole(playerData.handicap ?? 0, course);
+          const strokesPerHole = calculateStrokesPerHole(playerData.handicap ?? 0, course, startingHole);
           const newPlayerScores: PlayerScore[] = Array.from({ length: 18 }, (_, i) => {
             const holePar = course.holes[i]?.par || 4;
             return {
@@ -1911,7 +1932,7 @@ const Index = () => {
         toast.error(`${trs("Error al agregar")} ${playerData.name}`);
       }
     }
-  }, [roundState.id, players, playerGroups, teeColor, course, roundPlayerIds, initializeHandicapsForNewPlayer, setRoundPlayerIds]);
+  }, [roundState.id, players, playerGroups, teeColor, course, roundPlayerIds, initializeHandicapsForNewPlayer, setRoundPlayerIds, startingHole]);
 
   // Handle adding a friend to the active round (from Friends dialog)
   const handleAddFriendToRound = useCallback((friend: Friend) => {
@@ -2027,7 +2048,7 @@ const Index = () => {
       });
 
       // 3) Build local scores for the new player (using their handicap)
-      const strokesPerHole = calculateStrokesPerHole(payload.handicap ?? 0, course);
+      const strokesPerHole = calculateStrokesPerHole(payload.handicap ?? 0, course, startingHole);
       const newPlayerScores: PlayerScore[] = Array.from({ length: 18 }, (_, i) => {
         const holeNumber = i + 1;
         const holePar = course.holes[i]?.par || 4;
@@ -2110,7 +2131,7 @@ const Index = () => {
         );
       }
     },
-    [roundState.id, roundState.groupId, course, setRoundPlayerIds, players, playerGroups, roundPlayerIds, initializeHandicapsForNewPlayer]
+    [roundState.id, roundState.groupId, course, setRoundPlayerIds, players, playerGroups, roundPlayerIds, initializeHandicapsForNewPlayer, startingHole]
   );
 
   // ---------------------------------------------------------------------------
@@ -2254,7 +2275,7 @@ const Index = () => {
           playerGroups.forEach((g) => allGroupPlayers.push(...g.players));
           const player = allGroupPlayers.find((p) => p.id === playerId);
           const holePar = course?.holes[holeNumber - 1]?.par || 4;
-          const strokesPerHole = player && course ? calculateStrokesPerHole(player.handicap, course) : [];
+          const strokesPerHole = player && course ? calculateStrokesPerHole(player.handicap, course, startingHole) : [];
           const strokesReceived = strokesPerHole[holeNumber - 1] ?? 0;
 
           const baseScore: PlayerScore = {
@@ -2359,7 +2380,7 @@ const Index = () => {
         } else {
           const player = allGroupPlayers.find(p => p.id === playerId);
           const holePar = course?.holes[holeNumber - 1]?.par || 4;
-          const strokesPerHole = player && course ? calculateStrokesPerHole(player.handicap, course) : [];
+          const strokesPerHole = player && course ? calculateStrokesPerHole(player.handicap, course, startingHole) : [];
           const strokesReceived = strokesPerHole[holeNumber - 1] ?? 0;
           const newScore: PlayerScore = {
             playerId,
@@ -2415,7 +2436,7 @@ const Index = () => {
         logEvent('hole_confirmed', { hole_number: holeNumber });
       }, 50);
     }
-  }, [players, playerGroups, course, saveScoreToDb, roundState.id, logEvent]);
+  }, [players, playerGroups, course, saveScoreToDb, roundState.id, logEvent, startingHole]);
 
 
 
@@ -2449,8 +2470,8 @@ const Index = () => {
     
     if (!basePlayer || !rival || !course) return { receiving: false, giving: false };
     
-    const baseStrokes = calculateStrokesPerHole(basePlayer.handicap, course);
-    const rivalStrokes = calculateStrokesPerHole(rival.handicap, course);
+    const baseStrokes = calculateStrokesPerHole(basePlayer.handicap, course, startingHole);
+    const rivalStrokes = calculateStrokesPerHole(rival.handicap, course, startingHole);
     
     const baseReceives = baseStrokes[holeNumber - 1];
     const rivalReceives = rivalStrokes[holeNumber - 1];

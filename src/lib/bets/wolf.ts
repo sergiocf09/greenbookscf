@@ -28,7 +28,8 @@ const buildHandicapOverrides = (
 const getPlayerScore = (
   playerId: string, holeNumber: number, players: Player[],
   scores: Map<string, PlayerScore[]>, course: GolfCourse, useHandicap: boolean,
-  handicapOverrides?: Map<string, number>
+  handicapOverrides?: Map<string, number>,
+  startingHole: 1 | 10 = 1
 ): number | null => {
   const player = players.find(p => p.id === playerId);
   if (!player) return null;
@@ -36,7 +37,7 @@ const getPlayerScore = (
   if (!hs?.strokes) return null;
   if (!useHandicap) return hs.strokes;
   const effectiveHandicap = handicapOverrides?.get(playerId) ?? player.handicap;
-  const sp = calculateStrokesPerHole(effectiveHandicap, course);
+  const sp = calculateStrokesPerHole(effectiveHandicap, course, startingHole);
   return hs.strokes - (sp[holeNumber - 1] ?? 0);
 };
 
@@ -108,7 +109,7 @@ const getUsedPlayerIds = (
 export const resolveWolfHole = (
   wolfTeam: string[], rivalTeam: string[], holeNumber: number,
   players: Player[], scores: Map<string, PlayerScore[]>,
-  course: GolfCourse, config: WolfConfig
+  course: GolfCourse, config: WolfConfig, startingHole: 1 | 10 = 1
 ): {
   winner: 'wolf' | 'rival' | 'tied';
   pointsWolf: number; pointsRival: number;
@@ -121,12 +122,12 @@ export const resolveWolfHole = (
 
   const wsRaw = wolfTeam.map(id => ({
     id,
-    net: getPlayerScore(id, holeNumber, players, scores, course, config.useHandicap, overrides) ?? Infinity,
+    net: getPlayerScore(id, holeNumber, players, scores, course, config.useHandicap, overrides, startingHole) ?? Infinity,
   })).filter(s => s.net !== Infinity);
 
   const rsRaw = rivalTeam.map(id => ({
     id,
-    net: getPlayerScore(id, holeNumber, players, scores, course, config.useHandicap, overrides) ?? Infinity,
+    net: getPlayerScore(id, holeNumber, players, scores, course, config.useHandicap, overrides, startingHole) ?? Infinity,
   })).filter(s => s.net !== Infinity);
 
   const empty = {
@@ -234,7 +235,7 @@ export const computeWolfStateHoleValue = (config: WolfConfig, state: WolfHoleSta
 /** Recompute carry from the LIVE result of previous holes (stored results may be stale). */
 const withLiveCarry = (
   players: Player[], config: WolfConfig, holeStates: WolfHoleState[],
-  scores?: Map<string, PlayerScore[]>, course?: GolfCourse
+  scores?: Map<string, PlayerScore[]>, course?: GolfCourse, startingHole: 1 | 10 = 1
 ): WolfHoleState[] => {
   if (!scores || !course) return holeStates;
   const participantIds = getParticipantPlayers(players, config).map(p => p.id);
@@ -242,7 +243,7 @@ const withLiveCarry = (
   for (const s of holeStates) {
     const wolfTeam = [s.wolfPlayerId, ...s.partnerIds];
     const rivals = participantIds.filter(id => !wolfTeam.includes(id));
-    const r = resolveWolfHole(wolfTeam, rivals, s.holeNumber, players, scores, course, config);
+    const r = resolveWolfHole(wolfTeam, rivals, s.holeNumber, players, scores, course, config, startingHole);
     live.set(s.holeNumber, r.winner === 'wolf' ? 'won' : r.winner === 'rival' ? 'lost' : 'tied');
   }
   return holeStates.map(s => {
@@ -257,13 +258,13 @@ const withLiveCarry = (
 // Motor principal: genera BetSummary[] desde holeStates resueltos
 export const calculateWolfBets = (
   players: Player[], config: WolfConfig, holeStates: WolfHoleState[],
-  scores?: Map<string, PlayerScore[]>, course?: GolfCourse
+  scores?: Map<string, PlayerScore[]>, course?: GolfCourse, startingHole: 1 | 10 = 1
 ): BetSummary[] => {
   if (!config || players.length < 4) return [];
   const participantPlayers = getParticipantPlayers(players, config);
   const participantIdSet = new Set(participantPlayers.map(p => p.id));
   const summaries: BetSummary[] = [];
-  [...withLiveCarry(players, config, holeStates, scores, course)]
+  [...withLiveCarry(players, config, holeStates, scores, course, startingHole)]
     .sort((a, b) => a.holeNumber - b.holeNumber)
     .forEach(state => {
       const wolfTeam = [state.wolfPlayerId, ...state.partnerIds];
@@ -272,7 +273,7 @@ export const calculateWolfBets = (
       // Re-resolve with current config if scores/course available
       let result = state.result;
       if (scores && course) {
-        const resolved = resolveWolfHole(wolfTeam, rivalTeamIds, state.holeNumber, players, scores, course, config);
+        const resolved = resolveWolfHole(wolfTeam, rivalTeamIds, state.holeNumber, players, scores, course, config, startingHole);
         result = resolved.winner === 'wolf' ? 'won' : resolved.winner === 'rival' ? 'lost' : 'tied';
       }
 
@@ -311,15 +312,15 @@ export const calculateWolfBets = (
 // Construye WolfHoleDetail[] para tooltips del dashboard
 export const buildWolfHoleDetails = (
   players: Player[], scores: Map<string, PlayerScore[]>,
-  config: WolfConfig, holeStates: WolfHoleState[], course: GolfCourse
+  config: WolfConfig, holeStates: WolfHoleState[], course: GolfCourse, startingHole: 1 | 10 = 1
 ): WolfHoleDetail[] => {
   const participantPlayers = getParticipantPlayers(players, config);
   const overrides = buildHandicapOverrides(config);
-  return [...withLiveCarry(players, config, holeStates, scores, course)].sort((a, b) => a.holeNumber - b.holeNumber).map(state => {
+  return [...withLiveCarry(players, config, holeStates, scores, course, startingHole)].sort((a, b) => a.holeNumber - b.holeNumber).map(state => {
     const wolfTeam  = [state.wolfPlayerId, ...state.partnerIds];
     const rivalTeam = participantPlayers.filter(p => !wolfTeam.includes(p.id));
     const isLoneWolf = wolfTeam.length === 1 && rivalTeam.length > 1;
-    const resolved  = resolveWolfHole(wolfTeam, rivalTeam.map(p => p.id), state.holeNumber, players, scores, course, config);
+    const resolved  = resolveWolfHole(wolfTeam, rivalTeam.map(p => p.id), state.holeNumber, players, scores, course, config, startingHole);
     const freshResult: 'won' | 'lost' | 'tied' | null = resolved.winner === 'wolf' ? 'won' : resolved.winner === 'rival' ? 'lost' : 'tied';
 
     // Calcular scores netos para identificar quién se usó
@@ -329,7 +330,7 @@ export const buildWolfHoleDetails = (
       const hs = (scores.get(pid) ?? []).find(s => s.holeNumber === state.holeNumber);
       const gross = hs?.strokes ?? 0;
       const effectiveHandicap = overrides?.get(pid) ?? p.handicap;
-      const sp = calculateStrokesPerHole(effectiveHandicap, course);
+      const sp = calculateStrokesPerHole(effectiveHandicap, course, startingHole);
       const strokes = config.useHandicap ? (sp[state.holeNumber - 1] ?? 0) : 0;
       return gross - strokes;
     };
@@ -344,7 +345,7 @@ export const buildWolfHoleDetails = (
       const hs = (scores.get(p.id) ?? []).find(s => s.holeNumber === state.holeNumber);
       const gross = hs?.strokes ?? 0;
       const effectiveHandicap = overrides?.get(p.id) ?? p.handicap;
-      const sp = calculateStrokesPerHole(effectiveHandicap, course);
+      const sp = calculateStrokesPerHole(effectiveHandicap, course, startingHole);
       const strokes = config.useHandicap ? (sp[state.holeNumber - 1] ?? 0) : 0;
       const isWolfSide = wolfTeam.includes(p.id);
       return {

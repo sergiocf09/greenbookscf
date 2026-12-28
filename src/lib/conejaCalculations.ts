@@ -2,15 +2,14 @@
 // A group bet based on "patas" per hole within sets of 6 holes
 
 import { Player, PlayerScore, BetConfig, GolfCourse, ConejaPataState, ConejaSetResult } from '@/types/golf';
-import { calculateStrokesPerHole } from './handicapUtils';
+import { calculateStrokesPerHole, getSixHoleSets } from './handicapUtils';
 import { getBilateralHandicapForPair } from './betCalculations';
 
-// Set definitions
-const CONEJA_SETS = [
-  { setNumber: 1 as const, startHole: 1, endHole: 6 },
-  { setNumber: 2 as const, startHole: 7, endHole: 12 },
-  { setNumber: 3 as const, startHole: 13, endHole: 18 },
-];
+// Set definitions, in play order (starting on hole 10: 10-15, 16-3, 4-9)
+const getConejaSets = (startingHole: 1 | 10) =>
+  getSixHoleSets(startingHole).map((holes, i) => ({
+    setNumber: (i + 1) as 1 | 2 | 3, holes, startHole: holes[0], endHole: holes[5],
+  }));
 
 /**
  * Get net score for a player on a hole using either individual or bilateral handicap
@@ -21,7 +20,8 @@ const getNetScoreForPlayerVsRival = (
   holeNumber: number,
   scores: Map<string, PlayerScore[]>,
   course: GolfCourse,
-  config: BetConfig
+  config: BetConfig,
+  startingHole: 1 | 10 = 1
 ): { playerNet: number; rivalNet: number } | null => {
   const playerScores = scores.get(player.id);
   const rivalScores = scores.get(rival.id);
@@ -49,8 +49,8 @@ const getNetScoreForPlayerVsRival = (
     const playerHcp = isPlayerFirst ? bilateral.playerAHandicap : bilateral.playerBHandicap;
     const rivalHcp = isPlayerFirst ? bilateral.playerBHandicap : bilateral.playerAHandicap;
     
-    const playerStrokesPerHole = calculateStrokesPerHole(playerHcp, course);
-    const rivalStrokesPerHole = calculateStrokesPerHole(rivalHcp, course);
+    const playerStrokesPerHole = calculateStrokesPerHole(playerHcp, course, startingHole);
+    const rivalStrokesPerHole = calculateStrokesPerHole(rivalHcp, course, startingHole);
     
     const playerReceived = playerStrokesPerHole[holeNumber - 1] || 0;
     const rivalReceived = rivalStrokesPerHole[holeNumber - 1] || 0;
@@ -66,7 +66,7 @@ const getNetScoreForPlayerVsRival = (
   // The higher-HCP player receives |hcpA - hcpB| strokes distributed by stroke index.
   if (config.coneja?.handicapMode === 'bilateral') {
     const diff = Math.abs(player.handicap - rival.handicap);
-    const receivedPerHole = calculateStrokesPerHole(diff, course);
+    const receivedPerHole = calculateStrokesPerHole(diff, course, startingHole);
     const strokeOnHole = receivedPerHole[holeNumber - 1] || 0;
     const playerReceived = player.handicap > rival.handicap ? strokeOnHole : 0;
     const rivalReceived = rival.handicap > player.handicap ? strokeOnHole : 0;
@@ -77,8 +77,8 @@ const getNetScoreForPlayerVsRival = (
   }
 
   // Fallback to individual handicaps when in individual mode and no bilateral entry exists
-  const playerStrokesPerHole = calculateStrokesPerHole(player.handicap, course);
-  const rivalStrokesPerHole = calculateStrokesPerHole(rival.handicap, course);
+  const playerStrokesPerHole = calculateStrokesPerHole(player.handicap, course, startingHole);
+  const rivalStrokesPerHole = calculateStrokesPerHole(rival.handicap, course, startingHole);
   
   const playerReceived = playerStrokesPerHole[holeNumber - 1] || 0;
   const rivalReceived = rivalStrokesPerHole[holeNumber - 1] || 0;
@@ -98,7 +98,8 @@ const getAbsoluteWinner = (
   holeNumber: number,
   scores: Map<string, PlayerScore[]>,
   course: GolfCourse,
-  config: BetConfig
+  config: BetConfig,
+  startingHole: 1 | 10 = 1
 ): string | null => {
   if (players.length < 2) return null;
   
@@ -110,7 +111,7 @@ const getAbsoluteWinner = (
     for (const rival of players) {
       if (rival.id === candidate.id) continue;
       
-      const netResult = getNetScoreForPlayerVsRival(candidate, rival, holeNumber, scores, course, config);
+      const netResult = getNetScoreForPlayerVsRival(candidate, rival, holeNumber, scores, course, config, startingHole);
       
       if (!netResult) {
         // No valid score for this comparison - can't be absolute winner
@@ -144,7 +145,8 @@ const didPlayerLoseToAnyone = (
   holeNumber: number,
   scores: Map<string, PlayerScore[]>,
   course: GolfCourse,
-  config: BetConfig
+  config: BetConfig,
+  startingHole: 1 | 10 = 1
 ): boolean => {
   const player = players.find(p => p.id === playerId);
   if (!player) return false;
@@ -152,7 +154,7 @@ const didPlayerLoseToAnyone = (
   for (const rival of players) {
     if (rival.id === playerId) continue;
     
-    const netResult = getNetScoreForPlayerVsRival(player, rival, holeNumber, scores, course, config);
+    const netResult = getNetScoreForPlayerVsRival(player, rival, holeNumber, scores, course, config, startingHole);
     
     if (netResult && netResult.playerNet > netResult.rivalNet) {
       return true; // Lost to at least one rival
@@ -170,7 +172,8 @@ export const calculateConejaPataStates = (
   scores: Map<string, PlayerScore[]>,
   course: GolfCourse,
   config: BetConfig,
-  confirmedHoles: Set<number>
+  confirmedHoles: Set<number>,
+  startingHole: 1 | 10 = 1
 ): ConejaPataState[] => {
   const pataStates: ConejaPataState[] = [];
   
@@ -178,9 +181,9 @@ export const calculateConejaPataStates = (
   let runningPatas: Record<string, number> = {};
   players.forEach(p => { runningPatas[p.id] = 0; });
   
-  for (let holeNumber = 1; holeNumber <= 18; holeNumber++) {
+  for (const [playIndex, holeNumber] of getSixHoleSets(startingHole).flat().entries()) {
     // Reset patas at set boundaries
-    if (holeNumber === 1 || holeNumber === 7 || holeNumber === 13) {
+    if (playIndex % 6 === 0) {
       runningPatas = {};
       players.forEach(p => { runningPatas[p.id] = 0; });
     }
@@ -196,7 +199,7 @@ export const calculateConejaPataStates = (
     }
     
     // Determine absolute winner
-    const winnerId = getAbsoluteWinner(players, holeNumber, scores, course, config);
+    const winnerId = getAbsoluteWinner(players, holeNumber, scores, course, config, startingHole);
     
     // CORRECT PATA LOGIC:
     // 1. Check if ANY other player had pata(s) before this hole
@@ -221,7 +224,7 @@ export const calculateConejaPataStates = (
     for (const player of players) {
       if (player.id === winnerId) continue; // Winner doesn't lose pata
       
-      if (runningPatas[player.id] > 0 && didPlayerLoseToAnyone(player.id, players, holeNumber, scores, course, config)) {
+      if (runningPatas[player.id] > 0 && didPlayerLoseToAnyone(player.id, players, holeNumber, scores, course, config, startingHole)) {
         runningPatas[player.id] = Math.max(0, runningPatas[player.id] - 1);
       }
     }
@@ -248,16 +251,18 @@ export const calculateConejaSetResults = (
   scores: Map<string, PlayerScore[]>,
   course: GolfCourse,
   config: BetConfig,
-  confirmedHoles: Set<number>
+  confirmedHoles: Set<number>,
+  startingHole: 1 | 10 = 1
 ): ConejaSetResult[] => {
-  const pataStates = calculateConejaPataStates(players, scores, course, config, confirmedHoles);
+  const pataStates = calculateConejaPataStates(players, scores, course, config, confirmedHoles, startingHole);
   const results: ConejaSetResult[] = [];
   
   let accumulatedSets: number[] = [];
   
-  for (const set of CONEJA_SETS) {
+  const conejaSets = getConejaSets(startingHole);
+  for (const set of conejaSets) {
     // Check if all holes in set are confirmed
-    const allHolesConfirmed = Array.from({ length: 6 }, (_, i) => set.startHole + i)
+    const allHolesConfirmed = set.holes
       .every(h => confirmedHoles.has(h));
     
     if (!allHolesConfirmed) {
@@ -265,7 +270,7 @@ export const calculateConejaSetResults = (
       // by finding the first absolute winner in this set when there ARE accumulated sets
       if (accumulatedSets.length > 0) {
         // Look for first absolute winner in confirmed holes of this set
-        for (let h = set.startHole; h <= set.endHole; h++) {
+        for (const h of set.holes) {
           if (!confirmedHoles.has(h)) break; // Stop at first unconfirmed hole
           
           const ps = pataStates.find(p => p.holeNumber === h);
@@ -309,7 +314,7 @@ export const calculateConejaSetResults = (
       let accumulationBrokenOnHole: number | null = null;
       let accumulationWinnerId: string | null = null;
       
-      for (let h = set.startHole; h <= set.endHole; h++) {
+      for (const h of set.holes) {
         const ps = pataStates.find(p => p.holeNumber === h);
         if (ps?.winnerId) {
           accumulationBrokenOnHole = h;
@@ -322,7 +327,7 @@ export const calculateConejaSetResults = (
         // Push result for the accumulated conejas being claimed
         // Report as the first accumulated set number
         const firstAccumSet = accumulatedSets[0] as 1 | 2 | 3;
-        const firstAccumSetDef = CONEJA_SETS.find(s => s.setNumber === firstAccumSet)!;
+        const firstAccumSetDef = conejaSets.find(s => s.setNumber === firstAccumSet)!;
         
         results.push({
           setNumber: firstAccumSet,
@@ -418,14 +423,15 @@ export const calculateConejaBets = (
   scores: Map<string, PlayerScore[]>,
   course: GolfCourse,
   config: BetConfig,
-  confirmedHoles: Set<number>
+  confirmedHoles: Set<number>,
+  startingHole: 1 | 10 = 1
 ): ConejaBetResult[] => {
   if (!config.coneja?.enabled || players.length < 2) {
     return [];
   }
   
   const results: ConejaBetResult[] = [];
-  const setResults = calculateConejaSetResults(players, scores, course, config, confirmedHoles);
+  const setResults = calculateConejaSetResults(players, scores, course, config, confirmedHoles, startingHole);
   // Use ?? to honor an explicit 0 (bet disabled by amount) instead of falling back to 50
   const amountPerConeja = config.coneja.amount ?? 50;
   if (amountPerConeja <= 0) return [];
@@ -486,10 +492,11 @@ export const getConejaHoleDisplays = (
   scores: Map<string, PlayerScore[]>,
   course: GolfCourse,
   config: BetConfig,
-  confirmedHoles: Set<number>
+  confirmedHoles: Set<number>,
+  startingHole: 1 | 10 = 1
 ): ConejaHoleDisplay[] => {
-  const pataStates = calculateConejaPataStates(players, scores, course, config, confirmedHoles);
-  const setResults = calculateConejaSetResults(players, scores, course, config, confirmedHoles);
+  const pataStates = calculateConejaPataStates(players, scores, course, config, confirmedHoles, startingHole);
+  const setResults = calculateConejaSetResults(players, scores, course, config, confirmedHoles, startingHole);
   
   // Create a map of holes where the Coneja was actually won (with a winner, not just end of set)
   // and track how many conejas were won on each hole
@@ -518,8 +525,7 @@ export const getConejaHoleDisplays = (
     
     // Get previous pata count (within same set)
     let previousPataCount = 0;
-    const setStartHoles = [1, 7, 13];
-    const isSetStart = setStartHoles.includes(ps.holeNumber);
+    const isSetStart = index % 6 === 0; // pataStates come in play order
     
     if (!isSetStart && index > 0) {
       const prevState = pataStates[index - 1];
@@ -607,7 +613,8 @@ export const getConejaHoleMatrix = (
   scores: Map<string, PlayerScore[]>,
   course: GolfCourse,
   config: BetConfig,
-  confirmedHoles: Set<number>
+  confirmedHoles: Set<number>,
+  startingHole: 1 | 10 = 1
 ): ConejaHoleMatrix | null => {
   if (!confirmedHoles.has(holeNumber)) return null;
   
@@ -660,12 +667,12 @@ export const getConejaHoleMatrix = (
   });
   
   // Get absolute winner
-  const winnerId = getAbsoluteWinner(players, holeNumber, scores, course, config);
+  const winnerId = getAbsoluteWinner(players, holeNumber, scores, course, config, startingHole);
   
   // Calculate how many conejas were won on this hole
   let conejasWonCount = 0;
   if (winnerId) {
-    const setResults = calculateConejaSetResults(players, scores, course, config, confirmedHoles);
+    const setResults = calculateConejaSetResults(players, scores, course, config, confirmedHoles, startingHole);
     const setResult = setResults.find(sr => sr.wonOnHole === holeNumber && sr.winnerId === winnerId);
     if (setResult) {
       conejasWonCount = setResult.isAccumulated && setResult.accumulatedSets.length > 0 
@@ -696,7 +703,8 @@ const getNetScoreForPlayerVsRivalWithDetails = (
   holeNumber: number,
   scores: Map<string, PlayerScore[]>,
   course: GolfCourse,
-  config: BetConfig
+  config: BetConfig,
+  startingHole: 1 | 10 = 1
 ): { playerNet: number; rivalNet: number; playerReceived: boolean; rivalReceived: boolean } | null => {
   const playerScores = scores.get(player.id);
   const rivalScores = scores.get(rival.id);
@@ -724,8 +732,8 @@ const getNetScoreForPlayerVsRivalWithDetails = (
     const playerHcp = isPlayerFirst ? bilateral.playerAHandicap : bilateral.playerBHandicap;
     const rivalHcp = isPlayerFirst ? bilateral.playerBHandicap : bilateral.playerAHandicap;
     
-    const playerStrokesPerHole = calculateStrokesPerHole(playerHcp, course);
-    const rivalStrokesPerHole = calculateStrokesPerHole(rivalHcp, course);
+    const playerStrokesPerHole = calculateStrokesPerHole(playerHcp, course, startingHole);
+    const rivalStrokesPerHole = calculateStrokesPerHole(rivalHcp, course, startingHole);
     
     const playerReceived = playerStrokesPerHole[holeNumber - 1] || 0;
     const rivalReceived = rivalStrokesPerHole[holeNumber - 1] || 0;
@@ -741,7 +749,7 @@ const getNetScoreForPlayerVsRivalWithDetails = (
   // Bilateral mode but no matrix entry: compute differential on the fly from individual HCPs.
   if (config.coneja?.handicapMode === 'bilateral') {
     const diff = Math.abs(player.handicap - rival.handicap);
-    const receivedPerHole = calculateStrokesPerHole(diff, course);
+    const receivedPerHole = calculateStrokesPerHole(diff, course, startingHole);
     const strokeOnHole = receivedPerHole[holeNumber - 1] || 0;
     const playerReceived = player.handicap > rival.handicap ? strokeOnHole : 0;
     const rivalReceived = rival.handicap > player.handicap ? strokeOnHole : 0;
@@ -754,8 +762,8 @@ const getNetScoreForPlayerVsRivalWithDetails = (
   }
 
   // Fallback to individual handicaps when in individual mode and no bilateral entry exists
-  const playerStrokesPerHole = calculateStrokesPerHole(player.handicap, course);
-  const rivalStrokesPerHole = calculateStrokesPerHole(rival.handicap, course);
+  const playerStrokesPerHole = calculateStrokesPerHole(player.handicap, course, startingHole);
+  const rivalStrokesPerHole = calculateStrokesPerHole(rival.handicap, course, startingHole);
   
   const playerReceived = playerStrokesPerHole[holeNumber - 1] || 0;
   const rivalReceived = rivalStrokesPerHole[holeNumber - 1] || 0;
@@ -774,7 +782,8 @@ export const getConejaHoleDetail = (
   scores: Map<string, PlayerScore[]>,
   course: GolfCourse,
   config: BetConfig,
-  confirmedHoles: Set<number>
+  confirmedHoles: Set<number>,
+  startingHole: 1 | 10 = 1
 ): ConejaHoleDetail | null => {
   if (!confirmedHoles.has(holeNumber)) return null;
   
@@ -793,7 +802,7 @@ export const getConejaHoleDetail = (
       const holeScore = playerScores?.find(s => s.holeNumber === holeNumber && s.confirmed && s.strokes > 0);
       if (!holeScore) return;
       
-      const strokesPerHole = calculateStrokesPerHole(player.handicap, course);
+      const strokesPerHole = calculateStrokesPerHole(player.handicap, course, startingHole);
       const strokesReceived = strokesPerHole[holeNumber - 1] || 0;
       
       playerDetails.push({
@@ -856,7 +865,7 @@ export const getConejaHoleDetail = (
         const isPlayerFirst = matchesPlayerA(bilateral.playerAId);
         const playerHcp = isPlayerFirst ? bilateral.playerAHandicap : bilateral.playerBHandicap;
         
-        const strokesPerHole = calculateStrokesPerHole(playerHcp, course);
+        const strokesPerHole = calculateStrokesPerHole(playerHcp, course, startingHole);
         const received = strokesPerHole[holeNumber - 1] || 0;
         maxStrokesReceived = Math.max(maxStrokesReceived, received);
       } else if (config.coneja?.handicapMode === 'bilateral') {
@@ -864,7 +873,7 @@ export const getConejaHoleDetail = (
         // The higher-HCP player receives |hcpA - hcpB| strokes distributed by stroke index.
         if (player.handicap > rival.handicap) {
           const diff = player.handicap - rival.handicap;
-          const receivedPerHole = calculateStrokesPerHole(diff, course);
+          const receivedPerHole = calculateStrokesPerHole(diff, course, startingHole);
           const received = receivedPerHole[holeNumber - 1] || 0;
           maxStrokesReceived = Math.max(maxStrokesReceived, received);
         }
@@ -873,7 +882,7 @@ export const getConejaHoleDetail = (
     
     // En modo individual sin entradas bilaterales, fallback al USGA del jugador.
     if (maxStrokesReceived === 0 && config.coneja?.handicapMode !== 'bilateral') {
-      const strokesPerHole = calculateStrokesPerHole(player.handicap, course);
+      const strokesPerHole = calculateStrokesPerHole(player.handicap, course, startingHole);
       maxStrokesReceived = strokesPerHole[holeNumber - 1] || 0;
     }
     
@@ -892,7 +901,7 @@ export const getConejaHoleDetail = (
   if (playerDetails.length < 2) return null;
   
   // Get absolute winner from existing calculation
-  const winnerId = getAbsoluteWinner(players, holeNumber, scores, course, config);
+  const winnerId = getAbsoluteWinner(players, holeNumber, scores, course, config, startingHole);
   
   playerDetails.forEach(p => {
     p.isWinner = p.playerId === winnerId;

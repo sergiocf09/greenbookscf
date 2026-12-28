@@ -112,6 +112,19 @@ export const getNineHoles = (startingHole: 1 | 10 = 1): { front: number[]; back:
   return { front: list(ranges.front[0]), back: list(ranges.back[0]) };
 };
 
+/** The three 6-hole sets in play order: 1-6, 7-12, 13-18 or, starting on hole 10, 10-15, 16-3, 4-9. */
+export const getSixHoleSets = (startingHole: 1 | 10 = 1): [number[], number[], number[]] => {
+  const { front, back } = getNineHoles(startingHole);
+  const order = [...front, ...back];
+  return [order.slice(0, 6), order.slice(6, 12), order.slice(12, 18)];
+};
+
+/** Display label of a 6-hole set, e.g. "16–3". */
+export const getSetLabel = (setNumber: 1 | 2 | 3, startingHole: 1 | 10 = 1): string => {
+  const holes = getSixHoleSets(startingHole)[setNumber - 1];
+  return `${holes[0]}–${holes[5]}`;
+};
+
 /**
  * Calculate net score for a hole
  */

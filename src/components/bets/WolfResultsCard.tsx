@@ -21,10 +21,11 @@ interface WolfResultsCardProps {
   basePlayerId: string;
   isDisabled?: boolean;
   onToggleDisabled?: () => void;
+  startingHole?: 1 | 10;
 }
 
 export const WolfResultsCard: React.FC<WolfResultsCardProps> = ({
-  players, wolfConfig, holeStates, scores, course, basePlayerId, isDisabled, onToggleDisabled,
+  players, wolfConfig, holeStates, scores, course, basePlayerId, isDisabled, onToggleDisabled, startingHole = 1,
 }) => {
   const { t } = useTranslation();
   const [openSection, setOpenSection] = useState<string | null>(null);
@@ -42,8 +43,8 @@ export const WolfResultsCard: React.FC<WolfResultsCardProps> = ({
     });
   }, [holeStates, wolfConfig.participantIds]);
 
-  const bets = useMemo(() => calculateWolfBets(players, wolfConfig, validHoleStates, scores, course), [players, wolfConfig, validHoleStates, scores, course]);
-  const details = useMemo(() => buildWolfHoleDetails(players, scores, wolfConfig, validHoleStates, course), [players, scores, wolfConfig, validHoleStates, course]);
+  const bets = useMemo(() => calculateWolfBets(players, wolfConfig, validHoleStates, scores, course, startingHole), [startingHole, players, wolfConfig, validHoleStates, scores, course]);
+  const details = useMemo(() => buildWolfHoleDetails(players, scores, wolfConfig, validHoleStates, course, startingHole), [startingHole, players, scores, wolfConfig, validHoleStates, course]);
 
   const totalBalance = bets.filter(b => b.playerId === basePlayerId).reduce((s, b) => s + b.amount, 0);
 

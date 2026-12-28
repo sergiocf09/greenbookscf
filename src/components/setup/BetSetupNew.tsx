@@ -173,6 +173,7 @@ export const BetSetup: React.FC<BetSetupProps> = ({
       )}
       {activeCategory === 'grupal' && (
         <GrupalBets
+          startingHole={startingHole}
           config={activeConfig}
           players={players}
           expandedSections={expandedSections}

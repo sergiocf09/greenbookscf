@@ -5,6 +5,7 @@ import { Player, PlayerScore, GolfCourse, VegasConfig } from '@/types/golf';
 import { disambiguateInitials, disambiguateShortNames, formatPlayerName } from '@/lib/playerInput';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { buildVegasSetResults, calculateVegasBets, formVegasNumber } from '@/lib/bets/vegas';
+import { getSetLabel } from '@/lib/handicapUtils';
 import { fmtMoney } from '@/lib/formatMoney';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -159,7 +160,6 @@ export const VegasResultsCard: React.FC<VegasResultsCardProps> = ({
       .sort((a, b) => b.balance - a.balance);
   }, [bets, participantIds]);
 
-  const SET_LABELS: Record<number, string> = { 1: '1–6', 2: '7–12', 3: '13–18' };
 
   const vegasVariantLabel = trs(vegasConfig.variant === 'fixed' ? 'Parejas Fijas' : 'Rotatoria');
   const vegasSummary = [
@@ -238,7 +238,7 @@ export const VegasResultsCard: React.FC<VegasResultsCardProps> = ({
                     onClick={() => setExpandedSet(isExpanded ? null : sr.setNumber)}
                   >
                      <div className="text-[11px] text-muted-foreground font-medium text-center mb-1">
-                       H{SET_LABELS[sr.setNumber]}
+                       H{getSetLabel(sr.setNumber, startingHole)}
                      </div>
                      <div className="flex items-center justify-center gap-1">
                        <div className="flex flex-col items-start">
@@ -270,7 +270,7 @@ export const VegasResultsCard: React.FC<VegasResultsCardProps> = ({
               return (
                 <div className="bg-muted/30 rounded-lg p-2 space-y-1">
                   <div className="text-[10px] text-muted-foreground text-center mb-1">
-                    Set H{SET_LABELS[sr.setNumber]} · {t('dashboard.tapHoleDetail')}
+                    Set H{getSetLabel(sr.setNumber, startingHole)} · {t('dashboard.tapHoleDetail')}
                   </div>
                   <div className="grid grid-cols-6 gap-1">
                     {sr.holeDetails.map(hd => {

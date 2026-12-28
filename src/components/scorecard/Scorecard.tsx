@@ -192,7 +192,7 @@ export const Scorecard: React.FC<ScorecardProps> = ({
       const playerScores = scores.get(player.id) || [];
       const playerHcp = playerHandicaps.find(ph => ph.playerId === player.id);
       const handicap = playerHcp?.handicap ?? player.handicap;
-      const strokesPerHole = calculateStrokesPerHole(handicap, course);
+      const strokesPerHole = calculateStrokesPerHole(handicap, course, startingHole);
       
       let front = 0;
       let back = 0;
