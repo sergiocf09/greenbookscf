@@ -20,7 +20,8 @@ import { calculateWolfBets, normalizeWolfSetup } from '@/lib/bets/wolf';
 import { calculateSixesBets } from '@/lib/bets/sixes';
 import { calculateVegasBets } from '@/lib/bets/vegas';
 import { calculateNinesBets } from '@/lib/bets/nines';
-import { isNinesSettlementActive, isSixesSettlementActive, isVegasSettlementActive, isWolfSettlementActive } from '@/lib/teamBetPersistence';
+import { isWolfSettlementActive } from '@/lib/teamBetPersistence';
+import { settleNinesMatches, settleSixesMatches, settleVegasMatches } from '@/lib/bets/listTeamBets';
 import type { WolfConfig, WolfHoleState, SixesConfig, VegasConfig, NinesConfig } from '@/types/golf';
 import { buildCrossPairConfig, isCrossGroupPairInMap, keepCrossPairSummaries } from '@/lib/crossGroupBalance';
 import { parseLocalDate } from '@/lib/dateUtils';
@@ -1461,82 +1462,14 @@ export const useRoundManagement = ({
           devLog(`[CLOSE] Wolf: ${sprint3Summaries.filter(s => s.betType === 'Wolf' && s.amount > 0).length} winning entries`);
         }
 
-        // ── SIXES ─────────────────────────────────────────────────────────────
-        const [{ data: sixesCfgRow }, { data: sixesSetsRows }] = await Promise.all([
-          supabase.from('sixes_config').select('*').eq('round_id', rId).maybeSingle(),
-          supabase.from('sixes_sets').select('*').eq('round_id', rId).order('set_number'),
-        ]);
-        if (
-          sixesCfgRow &&
-          isSixesSettlementActive(normalizedBetConfig)
-        ) {
-          const sixesBetInstanceForClose = normalizedBetConfig.sixesBets?.[0];
-          const sixesConfig: SixesConfig = {
-            roundId: sixesCfgRow.round_id,
-            scoringMode: sixesCfgRow.scoring_mode as SixesConfig['scoringMode'],
-            cobro: sixesCfgRow.cobro as SixesConfig['cobro'],
-            amount: sixesCfgRow.amount,
-            useHandicap: sixesCfgRow.use_handicap,
-            usePerSetAmounts: sixesCfgRow.use_per_set_amounts ?? false,
-            set1Amount: sixesCfgRow.set1_amount ?? undefined,
-            set2Amount: sixesCfgRow.set2_amount ?? undefined,
-            set3Amount: sixesCfgRow.set3_amount ?? undefined,
-            sets: ((sixesSetsRows ?? []) as any[]).map(s => ({
-              setNumber: s.set_number as 1 | 2 | 3,
-              team1: [s.team1_player1_id, s.team1_player2_id] as [string, string],
-              team2: [s.team2_player1_id, s.team2_player2_id] as [string, string],
-            })),
-            teamHandicaps: sixesBetInstanceForClose?.teamHandicaps,
-            handicapConfig: sixesBetInstanceForClose?.handicapConfig,
-          };
-          sprint3Summaries.push(...calculateSixesBets(sanitizedPlayers, confirmedScoresForClose, sixesConfig, course, sixesBetInstanceForClose?.teamHandicaps, roundState.startingHole));
-          devLog(`[CLOSE] Sixes: ${sprint3Summaries.filter(s => s.betType === 'Sixes' && s.amount > 0).length} winning entries`);
-        }
-
-        // ── VEGAS ─────────────────────────────────────────────────────────────
-        const { data: vegasCfgRow } = await supabase
-          .from('vegas_config').select('*').eq('round_id', rId).maybeSingle();
-        if (
-          vegasCfgRow &&
-          isVegasSettlementActive(normalizedBetConfig)
-        ) {
-          const vegasBetInstanceForClose = normalizedBetConfig.vegasBets?.[0];
-          const vegasConfig: VegasConfig = {
-            roundId: vegasCfgRow.round_id,
-            valuePerPoint: vegasCfgRow.value_per_point,
-            useHandicap: vegasCfgRow.use_handicap,
-            birdieMultiplier: vegasCfgRow.birdie_multiplier,
-            variant: vegasCfgRow.variant as VegasConfig['variant'],
-            playerAId: vegasCfgRow.player_a_id ?? '',
-            playerBId: vegasCfgRow.player_b_id ?? '',
-            playerCId: vegasCfgRow.player_c_id ?? '',
-            playerDId: vegasCfgRow.player_d_id ?? '',
-            useSegmentAmounts: vegasCfgRow.use_segment_amounts ?? false,
-            frontAmount: vegasCfgRow.front_amount ?? undefined,
-            backAmount: vegasCfgRow.back_amount ?? undefined,
-            set1Amount: vegasCfgRow.set1_amount ?? undefined,
-            set2Amount: vegasCfgRow.set2_amount ?? undefined,
-            set3Amount: vegasCfgRow.set3_amount ?? undefined,
-            teamHandicaps: vegasBetInstanceForClose?.teamHandicaps,
-            handicapConfig: vegasBetInstanceForClose?.handicapConfig,
-          };
-          sprint3Summaries.push(...calculateVegasBets(sanitizedPlayers, confirmedScoresForClose, vegasConfig, course, vegasBetInstanceForClose?.teamHandicaps, roundState.startingHole));
-          devLog(`[CLOSE] Vegas: ${sprint3Summaries.filter(s => s.betType === 'Vegas' && s.amount > 0).length} winning entries`);
-        }
-
-        // ── NINES ─────────────────────────────────────────────────────────────
-        const { data: ninesCfgRow } = await supabase
-          .from('nines_config').select('*').eq('round_id', rId).maybeSingle();
-        if (ninesCfgRow && isNinesSettlementActive(normalizedBetConfig) && (ninesCfgRow.player_ids?.length ?? 0) >= 3) {
-          const ninesConfig: NinesConfig = {
-            roundId: ninesCfgRow.round_id,
-            valuePerPoint: ninesCfgRow.value_per_point,
-            playerIds: ninesCfgRow.player_ids,
-            playerHandicaps: (ninesCfgRow.player_handicaps as Record<string, number>) ?? undefined,
-          };
-          sprint3Summaries.push(...calculateNinesBets(sanitizedPlayers, confirmedScoresForClose, ninesConfig, course, roundState.startingHole));
-          devLog(`[CLOSE] Nines: ${sprint3Summaries.filter(s => s.betType === 'Nines' && s.amount > 0).length} winning entries`);
-        }
+        // ── SIXES / VEGAS / NINES ─────────────────────────────────────────────
+        // Settled match by match from the round config, exactly like the dashboard.
+        const listBetArgs = [sanitizedPlayers, confirmedScoresForClose, normalizedBetConfig, course, roundState.startingHole] as const;
+        sprint3Summaries.push(
+          ...settleSixesMatches(...listBetArgs),
+          ...settleVegasMatches(...listBetArgs),
+          ...settleNinesMatches(...listBetArgs),
+        );
 
       } catch (sprint3Err) {
         devError('[CLOSE] Error fetching Sprint3 bets for snapshot (non-fatal):', sprint3Err);

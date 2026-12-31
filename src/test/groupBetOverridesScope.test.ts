@@ -24,12 +24,12 @@ describe('applyConfigChangeForGroup', () => {
     expect((config as any).groupBetOverrides[G3]).toEqual({ skins: { enabled: false } });
   });
 
-  it('does not apply options that cannot be set per group (Sixes) and reports them', () => {
+  it('G2 turns Sixes on only for itself, leaving Group 1 off', () => {
     const resolved = resolveConfigForGroup(base, G2) as any;
-    const next = { ...resolved, sixesEnabled: true };
-    const { config, blocked } = applyConfigChangeForGroup(base, G2, next);
-    expect(blocked).toEqual(['sixesEnabled']);
-    expect(config).toBe(base);
+    const { config, blocked } = applyConfigChangeForGroup(base, G2, { ...resolved, sixesEnabled: true });
+    expect(blocked).toEqual([]);
+    expect((config as any).sixesEnabled).toBe(false);
+    expect((resolveConfigForGroup(config, G2) as any).sixesEnabled).toBe(true);
   });
 
   it('a template applied by G2 never overwrites the G1 base amounts', () => {

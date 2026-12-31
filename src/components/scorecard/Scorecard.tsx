@@ -1,3 +1,4 @@
+import { resolveConfigForGroup } from '@/lib/groupBetOverrides';
 import { trs } from '@/i18n/tr';
 import { useTranslation } from 'react-i18next';
 import React, { useState, useMemo } from 'react';
@@ -181,10 +182,11 @@ export const Scorecard: React.FC<ScorecardProps> = ({
 
   // Calculate Stableford points for each player if enabled
   const stablefordByPlayer = useMemo(() => {
-    if (!betConfig?.stableford?.enabled) return null;
+    const stableford = betConfig && resolveConfigForGroup(betConfig, displayPlayers[0]?.groupId).stableford;
+    if (!stableford?.enabled) return null;
     
-    const points = betConfig.stableford.points || DEFAULT_STABLEFORD_POINTS;
-    const playerHandicaps = betConfig.stableford.playerHandicaps || [];
+    const points = stableford.points || DEFAULT_STABLEFORD_POINTS;
+    const playerHandicaps = stableford.playerHandicaps || [];
     
     const results: Map<string, { front: number; back: number; total: number }> = new Map();
     

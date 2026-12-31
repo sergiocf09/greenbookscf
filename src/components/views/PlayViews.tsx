@@ -270,7 +270,6 @@ export function PlayViews(props: PlayViewsProps) {
             onWolfRecalculate={async (holeNumber) => {
               await wolf.recalculateHole(holeNumber);
             }}
-            sixesConfig={sixes.sixesConfig ?? undefined}
           />
         </ErrorBoundary>
       )}

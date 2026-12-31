@@ -16,19 +16,33 @@ export const isTeamSettlementBetDisabled = (
 export const isWolfSettlementActive = (config: Pick<BetConfig, 'wolfSetup' | 'disabledTeamBetIds'>): boolean =>
   config.wolfSetup?.enabled === true && !isTeamSettlementBetDisabled(config, 'wolf');
 
-export const isSixesSettlementActive = (config: Pick<BetConfig, 'sixesEnabled' | 'sixesBets' | 'disabledTeamBetIds'>): boolean =>
-  (config.sixesEnabled ?? ((config.sixesBets ?? []).length > 0)) &&
-  (config.sixesBets ?? []).length > 0 &&
-  !isTeamSettlementBetDisabled(config, 'sixes');
+type ListBetKind = 'sixes' | 'vegas';
+type ListBetConfig = Pick<BetConfig, 'sixesEnabled' | 'sixesBets' | 'vegasEnabled' | 'vegasBets' | 'disabledTeamBetIds' | 'groupBetOverrides'>;
 
-export const isVegasSettlementActive = (config: Pick<BetConfig, 'vegasEnabled' | 'vegasBets' | 'disabledTeamBetIds'>): boolean =>
-  (config.vegasEnabled ?? ((config.vegasBets ?? []).length > 0)) &&
-  (config.vegasBets ?? []).length > 0 &&
-  !isTeamSettlementBetDisabled(config, 'vegas');
+/** The first match keeps the historical shared id; later ones use their own. */
+export const listBetToggleId = (kind: ListBetKind, bet: { id: string }, index: number): string =>
+  index === 0 ? TEAM_SETTLEMENT_BET_IDS[kind] : bet.id;
 
-/** Turning Nines off empties `ninesBets`, but its saved table row remains; the list decides. */
-export const isNinesSettlementActive = (config: Pick<BetConfig, 'ninesBets'>): boolean =>
-  (config.ninesBets ?? []).some(b => (b.playerIds?.length ?? 0) >= 3);
+export const isListBetDisabled = (
+  config: Pick<BetConfig, 'disabledTeamBetIds'>, kind: ListBetKind, bet: { id: string }, index: number
+): boolean => (config.disabledTeamBetIds ?? []).includes(listBetToggleId(kind, bet, index));
+
+/** Sixes/Vegas switch as seen in a group's own matrix (its override, else Group 1's). */
+export const isListBetOnForGroup = (config: ListBetConfig, kind: ListBetKind, groupId?: string): boolean => {
+  const flag = kind === 'sixes' ? 'sixesEnabled' : 'vegasEnabled';
+  const own = groupId ? (config.groupBetOverrides?.[groupId] as Record<string, unknown> | undefined)?.[flag] : undefined;
+  if (typeof own === 'boolean') return own;
+  return config[flag] ?? ((kind === 'sixes' ? config.sixesBets : config.vegasBets) ?? []).length > 0;
+};
+
+const isListBetActive = (config: ListBetConfig, kind: ListBetKind): boolean =>
+  ((kind === 'sixes' ? config.sixesBets : config.vegasBets) ?? [] as Array<{ id: string }>)
+    .some((bet: { id: string }, i: number) => !isListBetDisabled(config, kind, bet, i)) &&
+  [undefined, ...Object.keys(config.groupBetOverrides ?? {})].some(groupId => isListBetOnForGroup(config, kind, groupId));
+
+export const isSixesSettlementActive = (config: ListBetConfig): boolean => isListBetActive(config, 'sixes');
+
+export const isVegasSettlementActive = (config: ListBetConfig): boolean => isListBetActive(config, 'vegas');
 
 type LedgerLike = {
   fromPlayerId: string;
@@ -71,7 +85,7 @@ const overrideAppliesToLedgerEntry = (
 };
 
 export const getCanceledTeamBetLedgerViolations = (
-  config: Pick<BetConfig, 'wolfSetup' | 'sixesEnabled' | 'sixesBets' | 'vegasEnabled' | 'vegasBets' | 'disabledTeamBetIds' | 'betOverrides'>,
+  config: Pick<BetConfig, 'wolfSetup' | 'sixesEnabled' | 'sixesBets' | 'vegasEnabled' | 'vegasBets' | 'disabledTeamBetIds' | 'betOverrides' | 'groupBetOverrides'>,
   ledger: LedgerLike[],
   players: Pick<Player, 'id' | 'profileId'>[] = []
 ): string[] => {
@@ -98,7 +112,7 @@ export const getCanceledTeamBetLedgerViolations = (
 };
 
 export const assertNoCanceledTeamBetLedgerEntries = (
-  config: Pick<BetConfig, 'wolfSetup' | 'sixesEnabled' | 'sixesBets' | 'vegasEnabled' | 'vegasBets' | 'disabledTeamBetIds' | 'betOverrides'>,
+  config: Pick<BetConfig, 'wolfSetup' | 'sixesEnabled' | 'sixesBets' | 'vegasEnabled' | 'vegasBets' | 'disabledTeamBetIds' | 'betOverrides' | 'groupBetOverrides'>,
   ledger: LedgerLike[],
   players: Pick<Player, 'id' | 'profileId'>[] = []
 ): void => {

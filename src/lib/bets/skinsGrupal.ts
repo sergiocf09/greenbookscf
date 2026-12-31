@@ -14,9 +14,8 @@ export const calculateSkinsGrupalBets = (
   course: GolfCourse,
   startingHole: 1 | 10 = 1
 ): BetSummary[] => {
-  if (!config.skinsGrupal?.enabled || players.length < 2) return [];
+  if (players.length < 2) return [];
 
-  const cfg = config.skinsGrupal;
   const summaries: BetSummary[] = [];
 
   const playersByGroup = groupPlayersByGroup(players);

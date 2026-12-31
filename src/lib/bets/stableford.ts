@@ -1,19 +1,31 @@
 /**
  * Stableford Bet Calculator — point-based scoring group pool
  */
-import { Player, PlayerScore, BetConfig, GolfCourse } from '@/types/golf';
+import { Player, PlayerScore, BetConfig, GolfCourse, StablefordPointConfig, DEFAULT_STABLEFORD_POINTS } from '@/types/golf';
 import { calculateStrokesPerHole } from '../handicapUtils';
 import { BetSummary } from './shared';
+import { getRoundPools } from './roundPools';
 
-export const calculateStablefordBets = (
+/** Points for a hole from its net score vs par; rounds saved without a table use the default one. */
+export const getStablefordHolePoints = (toPar: number, table?: StablefordPointConfig): number => {
+  const points = table ?? DEFAULT_STABLEFORD_POINTS;
+  if (toPar <= -3) return points.albatross;
+  if (toPar === -2) return points.eagle;
+  if (toPar === -1) return points.birdie;
+  if (toPar === 0) return points.par;
+  if (toPar === 1) return points.bogey;
+  if (toPar === 2) return points.doubleBogey;
+  if (toPar === 3) return points.tripleBogey;
+  return points.quadrupleOrWorse;
+};
+
+export const calculateStablefordPool = (
   players: Player[],
   scores: Map<string, PlayerScore[]>,
   config: BetConfig,
   course: GolfCourse,
   startingHole: 1 | 10 = 1
 ): BetSummary[] => {
-  if (!config.stableford?.enabled || players.length < 2) return [];
-  
   const summaries: BetSummary[] = [];
   const amount = config.stableford.amount ?? 100;
   const points = config.stableford.points;
@@ -37,14 +49,7 @@ export const calculateStablefordBets = (
       const netScore = score.strokes - strokesReceived;
       const toPar = netScore - holePar;
       
-      if (toPar <= -3) totalPoints += points.albatross;
-      else if (toPar === -2) totalPoints += points.eagle;
-      else if (toPar === -1) totalPoints += points.birdie;
-      else if (toPar === 0) totalPoints += points.par;
-      else if (toPar === 1) totalPoints += points.bogey;
-      else if (toPar === 2) totalPoints += points.doubleBogey;
-      else if (toPar === 3) totalPoints += points.tripleBogey;
-      else totalPoints += points.quadrupleOrWorse;
+      totalPoints += getStablefordHolePoints(toPar, points);
     });
     
     playerPoints.push({ playerId: player.id, points: totalPoints });
@@ -68,3 +73,13 @@ export const calculateStablefordBets = (
   
   return summaries;
 };
+
+export const calculateStablefordBets = (
+  players: Player[],
+  scores: Map<string, PlayerScore[]>,
+  config: BetConfig,
+  course: GolfCourse,
+  startingHole: 1 | 10 = 1
+): BetSummary[] =>
+  getRoundPools(config, 'stableford', players)
+    .flatMap(pool => calculateStablefordPool(pool.players, scores, pool.config, course, startingHole));

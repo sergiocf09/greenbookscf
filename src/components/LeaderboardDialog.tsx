@@ -1,3 +1,4 @@
+import { isBetEnabledAnywhere, resolveConfigForGroup } from '@/lib/groupBetOverrides';
 import { trs } from '@/i18n/tr';
 import React, { useMemo, useState } from 'react';
 import {
@@ -84,11 +85,13 @@ export const LeaderboardDialog: React.FC<LeaderboardDialogProps> = ({
     const allPlayers = [...mainGroupPlayers, ...additionalGroupPlayers];
 
     // Get Medal General handicap overrides if enabled
-    const medalGeneralEnabled = betConfig?.medalGeneral?.enabled ?? false;
-    const medalGeneralHandicaps = betConfig?.medalGeneral?.playerHandicaps || [];
 
     for (const { player, groupNumber } of allPlayers) {
       const playerScores = scores.get(player.id) || [];
+      // Medal General / Stableford as set in this player's own group
+      const groupConfig = betConfig && resolveConfigForGroup(betConfig, player.groupId);
+      const medalGeneralEnabled = groupConfig?.medalGeneral?.enabled ?? false;
+      const medalGeneralHandicaps = groupConfig?.medalGeneral?.playerHandicaps || [];
       
       // Determine handicap to use: Medal General override if enabled, else player's base handicap
       let effectiveHandicap = player.handicap;
@@ -110,9 +113,9 @@ export const LeaderboardDialog: React.FC<LeaderboardDialogProps> = ({
       let stablefordPoints = 0;
       
       // Get stableford config
-      const stablefordEnabled = betConfig?.stableford?.enabled ?? false;
-      const stablefordPlayerHandicaps = betConfig?.stableford?.playerHandicaps || [];
-      const stablefordPointsConfig = betConfig?.stableford?.points || DEFAULT_STABLEFORD_POINTS;
+      const stablefordEnabled = groupConfig?.stableford?.enabled ?? false;
+      const stablefordPlayerHandicaps = groupConfig?.stableford?.playerHandicaps || [];
+      const stablefordPointsConfig = groupConfig?.stableford?.points || DEFAULT_STABLEFORD_POINTS;
       
       // Stableford uses its own handicap if configured
       let stablefordHandicap = effectiveHandicap;
@@ -185,7 +188,7 @@ export const LeaderboardDialog: React.FC<LeaderboardDialogProps> = ({
     });
   }, [players, playerGroups, scores, course, confirmedHoles, sortMode, betConfig, startingHole]);
 
-  const stablefordEnabled = betConfig?.stableford?.enabled ?? false;
+  const stablefordEnabled = !!betConfig && isBetEnabledAnywhere(betConfig, 'stableford');
 
   const formatVsPar = (value: number): string => {
     if (value === 0) return 'E';

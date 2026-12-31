@@ -37,6 +37,8 @@ import { NinesResultsCard } from '@/components/bets/NinesResultsCard';
 import { getOyesModalityForPair } from '@/lib/rayasCalculations';
 import { resolveConfigForGroup } from '@/lib/groupBetOverrides';
 import { playOrderIndex, sortHolesByPlayOrder } from '@/lib/bets/shared';
+import { getRoundPools, type RoundPool, type RoundPoolKey } from '@/lib/bets/roundPools';
+import { calculateStablefordPool, getStablefordHolePoints } from '@/lib/bets/stableford';
 import { getMedalSlidingAbsoluteWinner, getMedalPairNets } from '@/lib/bets/medalGeneralSliding';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -47,7 +49,10 @@ import {
 interface GroupBetsCardProps {
   players: Player[];
   scores: Map<string, PlayerScore[]>;
+  /** Config resolved for the displayed group. */
   betConfig: BetConfig;
+  /** Unresolved round config; needed to know which groups join each round-wide pool. */
+  roundBetConfig?: BetConfig;
   course: GolfCourse;
   basePlayerId?: string;
   confirmedHoles?: Set<number>;
@@ -123,15 +128,7 @@ const calculateStablefordPoints = (
       const netScore = score.strokes - strokesReceived;
       const toPar = netScore - holePar;
       
-      let holePoint = 0;
-      if (toPar <= -3) holePoint = points.albatross;
-      else if (toPar === -2) holePoint = points.eagle;
-      else if (toPar === -1) holePoint = points.birdie;
-      else if (toPar === 0) holePoint = points.par;
-      else if (toPar === 1) holePoint = points.bogey;
-      else if (toPar === 2) holePoint = points.doubleBogey;
-      else if (toPar === 3) holePoint = points.tripleBogey;
-      else holePoint = points.quadrupleOrWorse;
+      const holePoint = getStablefordHolePoints(toPar, points);
       
       holePoints.push({ holeNumber: score.holeNumber, points: holePoint, toPar, strokesReceived });
       
@@ -943,7 +940,8 @@ const GroupBetAuditSheet: React.FC<GroupBetAuditSheetProps> = ({
 export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
   players,
   scores,
-  betConfig,
+  betConfig: groupBetConfig,
+  roundBetConfig = groupBetConfig,
   course,
   basePlayerId,
   confirmedHoles = new Set(),
@@ -986,6 +984,34 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
     if (!baseGroupId) return players; // No group info = single group, use all
     return players.filter(p => p.groupId === baseGroupId);
   }, [players, basePlayerId]);
+
+  // Round-wide pools the displayed group takes part in, as the engine settles them
+  const roundPools = useMemo(() => {
+    const poolsFor = (key: RoundPoolKey) => {
+      if (!(groupBetConfig[key] as { enabled?: boolean } | undefined)?.enabled) return {};
+      const pools = getRoundPools(roundBetConfig, key, players);
+      return {
+        local: pools.find(p => p.scope === 'group' && p.players.some(x => sameGroupPlayers.some(g => g.id === x.id))),
+        global: pools.find(p => p.scope === 'global'),
+      };
+    };
+    return {
+      medalGeneral: poolsFor('medalGeneral'), stableford: poolsFor('stableford'),
+      puttsGeneral: poolsFor('puttsGeneral'), girGeneral: poolsFor('girGeneral'),
+    } as Record<RoundPoolKey, { local?: RoundPool; global?: RoundPool }>;
+  }, [groupBetConfig, roundBetConfig, players, sameGroupPlayers]);
+  const getPoolPlayers = (key: RoundPoolKey): Player[] =>
+    (roundPools[key].global ?? roundPools[key].local)?.players ?? [];
+
+  // Amounts and handicaps of each pool come from the pool itself
+  const betConfig = useMemo(() => {
+    const merged = { ...groupBetConfig } as BetConfig;
+    (Object.keys(roundPools) as RoundPoolKey[]).forEach(key => {
+      const pool = roundPools[key].global ?? roundPools[key].local;
+      if (pool) (merged as unknown as Record<string, unknown>)[key] = pool.config[key];
+    });
+    return merged;
+  }, [groupBetConfig, roundPools]);
 
   const activeGroupId = sameGroupPlayers[0]?.groupId;
   const effectiveBetConfig = useMemo(
@@ -1138,14 +1164,12 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
   }, [players]);
 
   const medalGeneralGroupResult = useMemo((): MedalGeneralResult | null => {
-    if (!hasMultipleGroups || medalScope === 'global') return null;
-    return calculateMedalForPool(sameGroupPlayers);
-  }, [sameGroupPlayers, scores, betConfig.medalGeneral, course, hasMultipleGroups, medalScope, startingHole]);
+    return roundPools.medalGeneral.local ? calculateMedalForPool(roundPools.medalGeneral.local.players) : null;
+  }, [roundPools, scores, betConfig.medalGeneral, course, hasMultipleGroups, medalScope, startingHole]);
 
   const medalGeneralGlobalResult = useMemo((): MedalGeneralResult | null => {
-    if (hasMultipleGroups && medalScope === 'group') return null;
-    return calculateMedalForPool(players);
-  }, [players, scores, betConfig.medalGeneral, course, hasMultipleGroups, medalScope, startingHole]);
+    return roundPools.medalGeneral.global ? calculateMedalForPool(roundPools.medalGeneral.global.players) : null;
+  }, [roundPools, scores, betConfig.medalGeneral, course, hasMultipleGroups, medalScope, startingHole]);
 
   // For backward compat: single result for non-multi-group or single scope
   const medalGeneralResult = medalGeneralGroupResult || medalGeneralGlobalResult;
@@ -1390,14 +1414,14 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
   const stablefordScope = betConfig.stableford?.scope ?? 'global';
 
   const stablefordGroupResults = useMemo(() => {
-    if (!hasMultipleGroups || stablefordScope === 'global') return [];
-    return calculateStablefordPoints(sameGroupPlayers, scores, course, betConfig, groupBetsStartingHole);
-  }, [groupBetsStartingHole, sameGroupPlayers, scores, course, betConfig, hasMultipleGroups, stablefordScope]);
+    if (!roundPools.stableford.local) return [];
+    return calculateStablefordPoints(roundPools.stableford.local.players, scores, course, betConfig, groupBetsStartingHole);
+  }, [groupBetsStartingHole, roundPools, scores, course, betConfig]);
 
   const stablefordGlobalResults = useMemo(() => {
-    if (hasMultipleGroups && stablefordScope === 'group') return [];
-    return calculateStablefordPoints(players, scores, course, betConfig, groupBetsStartingHole);
-  }, [groupBetsStartingHole, players, scores, course, betConfig, hasMultipleGroups, stablefordScope]);
+    if (!roundPools.stableford.global) return [];
+    return calculateStablefordPoints(roundPools.stableford.global.players, scores, course, betConfig, groupBetsStartingHole);
+  }, [groupBetsStartingHole, roundPools, scores, course, betConfig]);
 
   // For backward compat
   const stablefordResults = stablefordGroupResults.length > 0 ? stablefordGroupResults : stablefordGlobalResults;
@@ -2682,10 +2706,10 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
                 </div>
                 
                 {/* Group result */}
-                {medalGeneralGroupResult && renderMedalScope(sameGroupPlayers, medalScope === 'both' ? 'Grupo' : undefined)}
+                {medalGeneralGroupResult && renderMedalScope(roundPools.medalGeneral.local?.players ?? [], medalScope === 'both' ? 'Grupo' : undefined)}
                 
                 {/* Global result */}
-                {medalGeneralGlobalResult && renderMedalScope(players, medalScope === 'both' ? 'General' : undefined)}
+                {medalGeneralGlobalResult && renderMedalScope(roundPools.medalGeneral.global?.players ?? [], medalScope === 'both' ? 'General' : undefined)}
               </div>
             </>
           );
@@ -2699,7 +2723,7 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
           // Helper to compute putts winner for a hole range
           const computePuttsSegment = (holeFilter: (h: number) => boolean, segAmount: number) => {
             const results: Array<{ playerId: string; name: string; initials: string; color: string; totalPutts: number }> = [];
-            players.forEach(player => {
+            getPoolPlayers('puttsGeneral').forEach(player => {
               const playerScores = scores.get(player.id) || [];
               const confirmed = playerScores.filter(s => s.confirmed && s.strokes > 0 && s.putts != null && holeFilter(s.holeNumber));
               if (confirmed.length === 0) return;
@@ -2813,7 +2837,7 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
 
           const computeGIRSegment = (holeFilter: (h: number) => boolean, segAmount: number) => {
             const results: Array<{ playerId: string; name: string; initials: string; color: string; totalGIRs: number }> = [];
-            players.forEach(player => {
+            getPoolPlayers('girGeneral').forEach(player => {
               const playerScores = scores.get(player.id) || [];
               const confirmed = playerScores.filter(s => s.confirmed && s.strokes > 0 && s.putts != null && holeFilter(s.holeNumber));
               if (confirmed.length === 0) return;
@@ -3324,7 +3348,7 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
       ): AuditSection => ({
         key,
         label,
-        entries: buildAuditEntries(auditSheet.betKey, holeFilter, amount, players),
+        entries: buildAuditEntries(auditSheet.betKey, holeFilter, amount, getPoolPlayers(auditSheet.betKey)),
       });
 
       const sections: AuditSection[] = [];
@@ -3470,8 +3494,12 @@ const computeMedalBilateralForPool = (
 };
 
 
-// Utility function to calculate Medal General result for bilateral view
-// Respects scope setting: group, global, or both (summing both pools)
+// Pools (group and/or round-wide) where both players compete, as the engine settles them
+const getPairPools = (betConfig: BetConfig, key: RoundPoolKey, allPlayers: Player[], player: Player, rival: Player): RoundPool[] =>
+  getRoundPools(betConfig, key, allPlayers)
+    .filter(pool => [player, rival].every(x => pool.players.some(p => p.id === x.id)));
+
+// Medal General result for the bilateral view; `betConfig` is the round config (not resolved per group)
 export const getMedalGeneralBilateralResult = (
   allPlayers: Player[],
   player: Player,
@@ -3481,46 +3509,15 @@ export const getMedalGeneralBilateralResult = (
   course: GolfCourse,
   startingHole: 1 | 10 = 1
 ): { isWinner: boolean; isTied: boolean; amount: number; playerNet: number; rivalNet: number } | null => {
-  if (!betConfig.medalGeneral?.enabled) return null;
-
-  const scope = betConfig.medalGeneral?.scope ?? 'global';
-  const hasMultipleGroups = new Set(allPlayers.map(p => p.groupId).filter(Boolean)).size > 1;
-
-  if (!hasMultipleGroups || scope === 'global') {
-    return computeMedalBilateralForPool(allPlayers, player, rival, scores, betConfig, course, startingHole);
-  }
-
-  // For 'group' or 'both': calculate within group
-  const playerGroupId = player.groupId;
-  const groupPool = playerGroupId
-    ? allPlayers.filter(p => p.groupId === playerGroupId)
-    : allPlayers;
-
-  if (scope === 'group') {
-    return computeMedalBilateralForPool(groupPool, player, rival, scores, betConfig, course, startingHole);
-  }
-
-  // scope === 'both': sum group + global results
-  const groupResult = computeMedalBilateralForPool(groupPool, player, rival, scores, betConfig, course, startingHole);
-  const globalResult = computeMedalBilateralForPool(allPlayers, player, rival, scores, betConfig, course, startingHole);
-
-  if (!groupResult && !globalResult) return null;
-
-  const totalAmount = (groupResult?.amount ?? 0) + (globalResult?.amount ?? 0);
-  const playerNet = globalResult?.playerNet ?? groupResult?.playerNet ?? 0;
-  const rivalNet = globalResult?.rivalNet ?? groupResult?.rivalNet ?? 0;
-
-  return {
-    isWinner: playerNet < rivalNet,
-    isTied: playerNet === rivalNet,
-    amount: totalAmount,
-    playerNet,
-    rivalNet,
-  };
+  const results = getPairPools(betConfig, 'medalGeneral', allPlayers, player, rival)
+    .map(pool => computeMedalBilateralForPool(pool.players, player, rival, scores, pool.config, course, startingHole))
+    .filter((r): r is NonNullable<typeof r> => !!r);
+  if (results.length === 0) return null;
+  const { isWinner, isTied, playerNet, rivalNet } = results[results.length - 1];
+  return { isWinner, isTied, playerNet, rivalNet, amount: results.reduce((sum, r) => sum + r.amount, 0) };
 };
 
-// Utility function to calculate Stableford result for bilateral view
-// Respects scope setting: group, global, or both (summing both pools)
+// Stableford result for the bilateral view; `betConfig` is the round config (not resolved per group)
 export const getStablefordBilateralResult = (
   allPlayers: Player[],
   player: Player,
@@ -3530,79 +3527,11 @@ export const getStablefordBilateralResult = (
   course: GolfCourse,
   startingHole: 1 | 10 = 1
 ): { amount: number } | null => {
-  if (!betConfig.stableford?.enabled) return null;
-
-  const scope = betConfig.stableford?.scope ?? 'global';
-  const hasMultipleGroups = new Set(allPlayers.map(p => p.groupId).filter(Boolean)).size > 1;
-
-  const computeForPool = (pool: Player[]): { amount: number } | null => {
-    const points = betConfig.stableford!.points || DEFAULT_STABLEFORD_POINTS;
-    const playerHandicaps = betConfig.stableford!.playerHandicaps || [];
-    const amount = betConfig.stableford!.amount ?? 100;
-
-    const calcPoints = (p: Player): number => {
-      const pScores = scores.get(p.id) || [];
-      const confirmed = pScores.filter(s => s.confirmed && s.strokes > 0);
-      const hcp = playerHandicaps.find(ph => ph.playerId === p.id)?.handicap ?? p.handicap;
-      const strokesPerHole = calculateStrokesPerHole(hcp, course, startingHole);
-
-      return confirmed.reduce((sum, s) => {
-        const holePar = course.holes[s.holeNumber - 1]?.par || 4;
-        const received = strokesPerHole[s.holeNumber - 1] || 0;
-        const netScore = s.strokes - received;
-        const toPar = netScore - holePar;
-
-        if (toPar <= -3) return sum + points.albatross;
-        if (toPar === -2) return sum + points.eagle;
-        if (toPar === -1) return sum + points.birdie;
-        if (toPar === 0) return sum + points.par;
-        if (toPar === 1) return sum + points.bogey;
-        if (toPar === 2) return sum + points.doubleBogey;
-        if (toPar === 3) return sum + points.tripleBogey;
-        return sum + points.quadrupleOrWorse;
-      }, 0);
-    };
-
-    // Both must be in pool
-    if (!pool.some(p => p.id === player.id) || !pool.some(p => p.id === rival.id)) return null;
-
-    const allPoints = pool.map(p => ({ playerId: p.id, points: calcPoints(p) }));
-    const maxPoints = Math.max(...allPoints.map(p => p.points));
-    const winnerIds = new Set(allPoints.filter(p => p.points === maxPoints).map(p => p.playerId));
-    const winnersCount = winnerIds.size;
-    const losersCount = allPoints.length - winnersCount;
-
-    if (losersCount === 0) return null;
-
-    const amountFromLoserToWinner = amount / winnersCount;
-    const isPlayerWinner = winnerIds.has(player.id);
-    const isRivalWinner = winnerIds.has(rival.id);
-
-    const bilateralAmount =
-      isPlayerWinner && !isRivalWinner ? amountFromLoserToWinner :
-      !isPlayerWinner && isRivalWinner ? -amountFromLoserToWinner : 0;
-
-    return { amount: bilateralAmount };
-  };
-
-  if (!hasMultipleGroups || scope === 'global') {
-    return computeForPool(allPlayers);
-  }
-
-  const playerGroupId = player.groupId;
-  const groupPool = playerGroupId
-    ? allPlayers.filter(p => p.groupId === playerGroupId)
-    : allPlayers;
-
-  if (scope === 'group') {
-    return computeForPool(groupPool);
-  }
-
-  // scope === 'both': sum group + global
-  const groupResult = computeForPool(groupPool);
-  const globalResult = computeForPool(allPlayers);
-
-  if (!groupResult && !globalResult) return null;
-
-  return { amount: (groupResult?.amount ?? 0) + (globalResult?.amount ?? 0) };
+  const pools = getPairPools(betConfig, 'stableford', allPlayers, player, rival);
+  if (pools.length === 0) return null;
+  const amount = pools
+    .flatMap(pool => calculateStablefordPool(pool.players, scores, pool.config, course, startingHole))
+    .filter(s => s.playerId === player.id && s.vsPlayer === rival.id)
+    .reduce((sum, s) => sum + s.amount, 0);
+  return { amount };
 };

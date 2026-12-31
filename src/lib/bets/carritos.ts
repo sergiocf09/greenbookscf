@@ -4,6 +4,7 @@
 import { Player, PlayerScore, BetConfig, GolfCourse } from '@/types/golf';
 import { calculateStrokesPerHole, calculateStrokesPerHoleWithHalf, getNineHoles } from '../handicapUtils';
 import { BetSummary } from './shared';
+import { isBetEnabledAnywhere } from '../groupBetOverrides';
 import { computeCarritosStrokesResult, getCarritosStrokesPaidSegments } from './carritosStrokes';
 
 export const calculateCarritosBets = (
@@ -13,7 +14,7 @@ export const calculateCarritosBets = (
   course: GolfCourse,
   startingHole: 1 | 10 = 1,
 ): BetSummary[] => {
-  if (!config.carritos.enabled) return [];
+  if (!isBetEnabledAnywhere(config, 'carritos')) return [];
   const summaries: BetSummary[] = [];
 
   const configs: Array<{

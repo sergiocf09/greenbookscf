@@ -88,7 +88,7 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
   bilateralHandicap,
   onUpdateBilateralHandicap,
   betConfig,
-  effectiveBetConfig,
+  effectiveBetConfig: roundBetConfig,
   confirmedScores,
   course,
   allScores,
@@ -104,6 +104,10 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
   onComputedBalance,
   amountsHidden = false,
 }) => {
+  // Same-group pairs use their group's own values, as the engine does; cross-group
+  // pairs keep the round's. `roundBetConfig` stays available for round-wide pools.
+  const pairGroupId = groupPlayers.some(p => p.id === rival.id) ? groupPlayers[0]?.groupId : undefined;
+  const effectiveBetConfig = useMemo(() => resolveConfigForGroup(roundBetConfig, pairGroupId), [roundBetConfig, pairGroupId]);
   const showAmtSigned = (value: number): string =>
     amountsHidden ? '••••' : `${value >= 0 ? '+$' : '-$'}${fmtMoney(Math.abs(value))}`;
   const [editingBetType, setEditingBetType] = useState<string | null>(null);
@@ -1325,9 +1329,9 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
           return match?.amountOverride;
         };
         return {
-          frontValue: findOverride('Rayas Front') ?? betConfig.rayas?.frontValue ?? 0,
-          backValue: findOverride('Rayas Back') ?? betConfig.rayas?.backValue ?? 0,
-          medalTotalValue: findOverride('Rayas Medal Total') ?? betConfig.rayas?.medalTotalValue ?? 0,
+          frontValue: findOverride('Rayas Front') ?? effectiveBetConfig.rayas?.frontValue ?? 0,
+          backValue: findOverride('Rayas Back') ?? effectiveBetConfig.rayas?.backValue ?? 0,
+          medalTotalValue: findOverride('Rayas Medal Total') ?? effectiveBetConfig.rayas?.medalTotalValue ?? 0,
         };
       })();
       
@@ -1499,7 +1503,7 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
         // Use allPlayers versions to ensure groupId is available for scope filtering
         const playerWithGroup = allPlayers.find(p => p.id === player.id) || player;
         const rivalWithGroup = allPlayers.find(p => p.id === rival.id) || rival;
-        const medalResult = getMedalGeneralBilateralResult(allPlayers, playerWithGroup, rivalWithGroup, confirmedScores, effectiveBetConfig, course, startingHole);
+        const medalResult = getMedalGeneralBilateralResult(allPlayers, playerWithGroup, rivalWithGroup, confirmedScores, roundBetConfig, course, startingHole);
         if (medalResult) {
           groups.push({
             key: 'medalGeneral',
@@ -1517,7 +1521,7 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
     }
 
     // Putts General (Group bet shown in bilateral view)
-    if ((betConfig as any).puttsGeneral?.enabled && bothParticipate(undefined, 'puttsGeneral')) {
+    if (bothParticipate(undefined, 'puttsGeneral')) {
       const puttsTotal = groupedSummaries['Putts General']?.total || 0;
       const puttsDesc = groupedSummaries['Putts General']?.details?.[0]?.description || '';
       if (puttsTotal !== 0 || puttsDesc) {
@@ -1538,7 +1542,7 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
     }
 
     // GIR General (Group bet shown in bilateral view)
-    if ((betConfig as any).girGeneral?.enabled && bothParticipate(undefined, 'girGeneral')) {
+    if (bothParticipate(undefined, 'girGeneral')) {
       const girTotal = groupedSummaries['GIR General']?.total || 0;
       const girDesc = groupedSummaries['GIR General']?.details?.[0]?.description || '';
       if (girTotal !== 0 || girDesc) {
@@ -2572,9 +2576,9 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
                         })();
                         
                         // Use override values if available, otherwise fall back to config
-                        const frontValue = amountOverrides.frontValue ?? betConfig.rayas?.frontValue ?? 0;
-                        const backValue = amountOverrides.backValue ?? betConfig.rayas?.backValue ?? 0;
-                        const medalValue = amountOverrides.medalTotalValue ?? betConfig.rayas?.medalTotalValue ?? 0;
+                        const frontValue = amountOverrides.frontValue ?? effectiveBetConfig.rayas?.frontValue ?? 0;
+                        const backValue = amountOverrides.backValue ?? effectiveBetConfig.rayas?.backValue ?? 0;
+                        const medalValue = amountOverrides.medalTotalValue ?? effectiveBetConfig.rayas?.medalTotalValue ?? 0;
                         
                         // Get source nets directly from sourceGroups (now includes Oyes from rayasResult)
                         const skinsNet = sourceGroups['skins'];
@@ -2599,9 +2603,9 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
                         // Compute amounts using: rayas count * override value (or fallback to config)
                         const { frontTotalAmount, backTotalAmount, medalTotalAmount, grandTotal } = (() => {
                           // Use override values if present, otherwise config values
-                          const effectiveFrontValue = amountOverrides.frontValue ?? betConfig.rayas?.frontValue ?? 0;
-                          const effectiveBackValue = amountOverrides.backValue ?? betConfig.rayas?.backValue ?? 0;
-                          const effectiveMedalValue = amountOverrides.medalTotalValue ?? betConfig.rayas?.medalTotalValue ?? 0;
+                          const effectiveFrontValue = amountOverrides.frontValue ?? effectiveBetConfig.rayas?.frontValue ?? 0;
+                          const effectiveBackValue = amountOverrides.backValue ?? effectiveBetConfig.rayas?.backValue ?? 0;
+                          const effectiveMedalValue = amountOverrides.medalTotalValue ?? effectiveBetConfig.rayas?.medalTotalValue ?? 0;
 
                           // Calculate amounts by multiplying rayas count by the EFFECTIVE value
                           // NOT by d.valuePerRaya which may be stale from initial setup
@@ -3484,9 +3488,9 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
                   };
                 case 'rayas':
                   return {
-                    front: byLabel('Rayas Front') ?? (betConfig.rayas?.frontValue || 25),
-                    back: byLabel('Rayas Back') ?? (betConfig.rayas?.backValue || 25),
-                    total: byLabel('Rayas Medal Total') ?? (betConfig.rayas?.medalTotalValue || 50),
+                    front: byLabel('Rayas Front') ?? (effectiveBetConfig.rayas?.frontValue || 25),
+                    back: byLabel('Rayas Back') ?? (effectiveBetConfig.rayas?.backValue || 25),
+                    total: byLabel('Rayas Medal Total') ?? (effectiveBetConfig.rayas?.medalTotalValue || 50),
                   };
                 case 'putts':
                   return {
@@ -3519,8 +3523,8 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
                        (o.playerAId === rival.id && o.playerBId === player.id))
                   );
                   return {
-                    total: bloquesOverride?.amountOverride ?? betConfig.bloques?.amountPerBlock ?? 100,
-                    carryOverOnTie: bloquesOverride?.carryOverOnTie ?? betConfig.bloques?.carryOverOnTie,
+                    total: bloquesOverride?.amountOverride ?? effectiveBetConfig.bloques?.amountPerBlock ?? 100,
+                    carryOverOnTie: bloquesOverride?.carryOverOnTie ?? effectiveBetConfig.bloques?.carryOverOnTie,
                   };
                 }
                 case 'oyeses':

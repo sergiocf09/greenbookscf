@@ -7,6 +7,7 @@
 import { Player, PlayerScore, BetConfig, GolfCourse } from '@/types/golf';
 import { getSegmentHoleRanges } from '../handicapUtils';
 import { BetSummary } from './shared';
+import { getRoundPools } from './roundPools';
 
 type Segment = 'front' | 'back' | 'total';
 
@@ -79,20 +80,20 @@ export const calculateGIRGeneralBets = (
   course: GolfCourse,
   startingHole: 1 | 10 = 1
 ): BetSummary[] => {
-  const cfg = (config as any).girGeneral;
-  if (!cfg?.enabled || players.length < 2) return [];
-
-  const segmentMode = cfg.segmentMode ?? 'total';
   const summaries: BetSummary[] = [];
+  getRoundPools(config, 'girGeneral', players).forEach(pool => {
+    const cfg = (pool.config as any).girGeneral;
+    const segmentMode = cfg.segmentMode ?? 'total';
 
-  if (segmentMode === 'segments') {
-    const ranges = getSegmentHoleRanges(startingHole);
-    const [fs, fe] = ranges.front;
-    const [bs, be] = ranges.back;
-    summaries.push(...computeForSegment(players, scores, course, cfg.frontAmount ?? 50, h => h >= fs && h <= fe, 'front'));
-    summaries.push(...computeForSegment(players, scores, course, cfg.backAmount ?? 100, h => h >= bs && h <= be, 'back'));
-  }
-  summaries.push(...computeForSegment(players, scores, course, cfg.amount ?? 100, () => true, 'total'));
+    if (segmentMode === 'segments') {
+      const ranges = getSegmentHoleRanges(startingHole);
+      const [fs, fe] = ranges.front;
+      const [bs, be] = ranges.back;
+      summaries.push(...computeForSegment(pool.players, scores, course, cfg.frontAmount ?? 50, h => h >= fs && h <= fe, 'front'));
+      summaries.push(...computeForSegment(pool.players, scores, course, cfg.backAmount ?? 100, h => h >= bs && h <= be, 'back'));
+    }
+    summaries.push(...computeForSegment(pool.players, scores, course, cfg.amount ?? 100, () => true, 'total'));
+  });
 
   return summaries;
 };

@@ -9,6 +9,9 @@
 
 import { BetConfig, GroupBetOverride } from '@/types/golf';
 
+/** On-off switches that are plain booleans in the config (no nested object). */
+const BOOLEAN_FLAGS = ['sixesEnabled', 'vegasEnabled'] as const;
+
 /**
  * Resolve the effective BetConfig for a given group.
  * If no overrides exist for the group, returns the original config unchanged.
@@ -28,11 +31,21 @@ export const resolveConfigForGroup = (
   // Merge each overridden bet type
   for (const key of Object.keys(overrides) as Array<keyof GroupBetOverride>) {
     const override = overrides[key];
+    if (typeof override === 'boolean' && (BOOLEAN_FLAGS as readonly string[]).includes(key)) {
+      (resolved as any)[key] = override; // Sixes/Vegas on-off switch
+      continue;
+    }
     if (!override) continue;
     
     const base = config[key as keyof BetConfig];
     if (base && typeof base === 'object' && !Array.isArray(base)) {
-      const merged = Object.assign({}, base, override);
+      const merged = Object.assign({}, base, override) as { enabled?: boolean; participantIds?: string[] };
+      // Switching a bet on for a group means "everyone plays" (participantIds undefined),
+      // which is lost when saved; never inherit the empty list left by Group 1 having it off.
+      const own = override as { enabled?: boolean; participantIds?: string[] };
+      if (own.enabled === true && own.participantIds === undefined && merged.participantIds?.length === 0) {
+        merged.participantIds = undefined;
+      }
       (resolved as any)[key] = merged;
     }
   }
@@ -125,7 +138,6 @@ const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSO
 
 /** Team-bet lists computed from the base config; entries are scoped by their players. */
 const TEAM_LIST_KEYS = ['carritosTeams', 'sixesBets', 'vegasBets', 'ninesBets'] as const;
-const TEAM_LIST_FLAGS: Record<string, string> = { sixesBets: 'sixesEnabled', vegasBets: 'vegasEnabled' };
 const OWN_PAIR_KEYS = ['basePairCarritos', 'basePairTeamPressures'];
 
 const collectStrings = (value: unknown, out: Set<string> = new Set()): Set<string> => {
@@ -201,13 +213,19 @@ export const applyConfigChangeForGroup = (
   };
   const blocked: string[] = [];
   const keys = new Set([...Object.keys(resolved), ...Object.keys(nextRec)]);
-  const flagKeys = new Set(Object.values(TEAM_LIST_FLAGS));
 
   for (const key of keys) {
-    if (key === 'groupBetOverrides' || flagKeys.has(key)) continue;
+    if (key === 'groupBetOverrides') continue;
     const before = resolved[key];
     const after = nextRec[key];
     if (sameValue(before, after)) continue;
+
+    // Sixes/Vegas switches belong to the group that toggles them.
+    if ((BOOLEAN_FLAGS as readonly string[]).includes(key)) {
+      const overrides = out.groupBetOverrides ?? {};
+      out = { ...out, groupBetOverrides: { ...overrides, [groupId]: { ...overrides[groupId], [key]: after } } } as BetConfig;
+      continue;
+    }
 
     if (myIds.size > 0 && (TEAM_LIST_KEYS as readonly string[]).includes(key)) {
       const merged = mergeGroupScopedList(baseRec[key], after, myIds);
@@ -244,16 +262,6 @@ export const applyConfigChangeForGroup = (
     } else {
       blocked.push(key);
     }
-  }
-
-  // Sixes/Vegas on-off flags are shared: follow the group only when no other
-  // group's bets remain in that list.
-  for (const [listKey, flagKey] of Object.entries(TEAM_LIST_FLAGS)) {
-    if (sameValue(resolved[flagKey], nextRec[flagKey])) continue;
-    const list = (out as unknown as Record<string, unknown>)[listKey];
-    const foreign = myIds.size > 0 && Array.isArray(list) && list.some(e => !touchesGroup(e, myIds));
-    if (myIds.size > 0 && !foreign) setBase(flagKey, nextRec[flagKey]);
-    else blocked.push(flagKey);
   }
 
   return { config: out, blocked };

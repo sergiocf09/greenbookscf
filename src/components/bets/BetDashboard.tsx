@@ -13,7 +13,7 @@ import { RoundHolesBadge } from '@/components/RoundHolesBadge';
 import { Player, PlayerScore, BetConfig, GolfCourse, MarkerState, markerInfo, BetOverride, CarritosTeamBet, BilateralHandicap, PlayerGroup } from '@/types/golf';
 import { SnapshotPlayerBalance, SnapshotLedgerEntry, SnapshotPairBreakdowns, SnapshotPairSegmentResults, snapshotLedgerToBetSummaries } from '@/lib/roundSnapshot';
 import { calculateStrokesPerHole, calculateStrokesPerHoleWithHalf, getNineHoles } from '@/lib/handicapUtils';
-import { isBetActiveForPlayers, resolveConfigForGroup } from '@/lib/groupBetOverrides';
+import { isBetActiveForPlayers, isBetEnabledAnywhere, resolveConfigForGroup } from '@/lib/groupBetOverrides';
 import { 
   calculateAllBets, 
   getPlayerBalance, 
@@ -94,7 +94,8 @@ import { useWolf } from '@/hooks/useWolf';
 import { useSixes } from '@/hooks/useSixes';
 import { useVegas } from '@/hooks/useVegas';
 import { useNines } from '@/hooks/useNines';
-import { isNinesSettlementActive, isSixesSettlementActive, isVegasSettlementActive, isWolfSettlementActive } from '@/lib/teamBetPersistence';
+import { isWolfSettlementActive } from '@/lib/teamBetPersistence';
+import { getNinesMatches, getSixesMatches, getVegasMatches, settleNinesMatches, settleSixesMatches, settleVegasMatches } from '@/lib/bets/listTeamBets';
 import { calculateNinesBets } from '@/lib/bets/nines';
 import { calculateWolfBets } from '@/lib/bets/wolf';
 import { calculateSixesBets } from '@/lib/bets/sixes';
@@ -406,18 +407,13 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
   // be double-counted in onBetSummariesChange emission, causing engine vs UI
   // discrepancy at closure time (e.g., $100 delta per affected player).
   const carritosEngineTypes = ['Carritos Front', 'Carritos Back', 'Carritos Total'];
-  const ninesSettlementActive = isNinesSettlementActive(effectiveBetConfig);
   // Nines summaries (grupal bilateral — same pattern as Coneja)
-  const ninesBetSummaries = useMemo(() => {
-    if (isHistorical || !ninesHook?.ninesConfig || !ninesSettlementActive) return [];
-    const cfg = ninesHook.ninesConfig;
-    if (!cfg.playerIds || cfg.playerIds.length < 3) return [];
-    return calculateNinesBets(allPlayersForCalculations, confirmedScores, cfg, course, startingHole);
-  }, [startingHole, isHistorical, ninesSettlementActive, ninesHook?.ninesConfig, allPlayersForCalculations, confirmedScores, course]);
+  const ninesBetSummaries = useMemo(
+    () => isHistorical ? [] : settleNinesMatches(allPlayersForCalculations, confirmedScores, effectiveBetConfig, course, startingHole),
+    [startingHole, isHistorical, effectiveBetConfig, allPlayersForCalculations, confirmedScores, course]
+  );
 
   const wolfSettlementActive = isWolfSettlementActive(effectiveBetConfig);
-  const sixesSettlementActive = isSixesSettlementActive(effectiveBetConfig);
-  const vegasSettlementActive = isVegasSettlementActive(effectiveBetConfig);
 
   // Wolf summaries (team bet — Balance General pattern)
   const wolfBetSummaries = useMemo(() => {
@@ -429,21 +425,15 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
     return calculateWolfBets(wolfPlayers, wolfHook.wolfConfig, wolfHook.holeStates, confirmedScores, course, startingHole);
   }, [startingHole, isHistorical, wolfHook?.wolfConfig, wolfHook?.holeStates, allPlayersForCalculations, wolfSettlementActive, confirmedScores, course]);
 
-  // Sixes summaries
-  const sixesBetSummaries = useMemo(() => {
-    if (isHistorical || !sixesHook?.sixesConfig) return [];
-    if (!sixesSettlementActive) return [];
-    const th = effectiveBetConfig.sixesBets?.[0]?.teamHandicaps;
-    return calculateSixesBets(allPlayersForCalculations, confirmedScores, sixesHook.sixesConfig, course, th, startingHole);
-  }, [startingHole, isHistorical, sixesHook?.sixesConfig, allPlayersForCalculations, confirmedScores, course, effectiveBetConfig.sixesBets, sixesSettlementActive]);
-
-  // Vegas summaries
-  const vegasBetSummaries = useMemo(() => {
-    if (isHistorical || !vegasHook?.vegasConfig) return [];
-    if (!vegasSettlementActive) return [];
-    const th = effectiveBetConfig.vegasBets?.[0]?.teamHandicaps;
-    return calculateVegasBets(allPlayersForCalculations, confirmedScores, vegasHook.vegasConfig, course, th, startingHole);
-  }, [isHistorical, vegasHook?.vegasConfig, allPlayersForCalculations, confirmedScores, course, effectiveBetConfig.vegasBets, vegasSettlementActive, startingHole]);
+  // Sixes / Vegas summaries: one settlement per configured match
+  const sixesBetSummaries = useMemo(
+    () => isHistorical ? [] : settleSixesMatches(allPlayersForCalculations, confirmedScores, effectiveBetConfig, course, startingHole),
+    [startingHole, isHistorical, effectiveBetConfig, allPlayersForCalculations, confirmedScores, course]
+  );
+  const vegasBetSummaries = useMemo(
+    () => isHistorical ? [] : settleVegasMatches(allPlayersForCalculations, confirmedScores, effectiveBetConfig, course, startingHole),
+    [startingHole, isHistorical, effectiveBetConfig, allPlayersForCalculations, confirmedScores, course]
+  );
 
   const betSummaries = useMemo(
     () => isHistorical
@@ -1001,7 +991,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
     };
 
     // Guard: skip all carritos calculations if carritos is disabled in the matrix
-    if (!betConfig.carritos.enabled) return results;
+    if (!isBetEnabledAnywhere(betConfig, 'carritos')) return results;
 
     // Primary carritos - show only if no carritosTeams exist (legacy pattern)
     // When carritosTeams array has entries, all carritos are managed there
@@ -1052,7 +1042,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
     if (isHistorical) return; // Historical view reads from snapshot – do not re-emit
 
     const carritosSummaries: BetSummary[] = [];
-    if (betConfig.carritos.enabled) allCarritosResults.forEach((result, idx) => {
+    allCarritosResults.forEach((result, idx) => {
       const carritosId = result.id || `carritos-${idx}`;
       // The dashboard toggle stores legacy primary Carritos as `carritos-primary-<idx>`;
       // honour both ids so a disabled bet never reaches the snapshot ledger.
@@ -1423,6 +1413,8 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
     // Resolve group-specific config for this pair so participantIds are correct for G2+
     const pairGroupId = playerObj?.groupId || rivalObj?.groupId;
     const resolvedPairConfig = resolveConfigForGroup(effectiveBetConfig, pairGroupId);
+    // Same-group pairs use their group's own values; cross-group pairs use the round's
+    const pairEngineConfig = playerObj?.groupId === rivalObj?.groupId ? resolvedPairConfig : effectiveBetConfig;
 
     const nonRayasNonMedalGeneralBalance = betSummaries
       .filter(s => 
@@ -1486,15 +1478,15 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
         playerObj,
         rivalObj,
         confirmedScores,
-        effectiveBetConfig,
+        pairEngineConfig,
         course,
         effectiveBetConfig.bilateralHandicaps,
         allPlayersForCalculations,
         startingHole,
         {
-          frontValue: findOverride('Rayas Front') ?? betConfig.rayas?.frontValue ?? 0,
-          backValue: findOverride('Rayas Back') ?? betConfig.rayas?.backValue ?? 0,
-          medalTotalValue: findOverride('Rayas Medal Total') ?? betConfig.rayas?.medalTotalValue ?? 0,
+          frontValue: findOverride('Rayas Front') ?? pairEngineConfig.rayas?.frontValue ?? 0,
+          backValue: findOverride('Rayas Back') ?? pairEngineConfig.rayas?.backValue ?? 0,
+          medalTotalValue: findOverride('Rayas Medal Total') ?? pairEngineConfig.rayas?.medalTotalValue ?? 0,
         }
       );
     }
@@ -1568,7 +1560,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
                 return groupPlayersInList;
               })();
         if (conejaPlayers.length >= 2 && conejaPlayers.some(p => p.id === playerId) && conejaPlayers.some(p => p.id === rivalId)) {
-          const conejaBets = calculateConejaBets(conejaPlayers, confirmedScores, course, effectiveBetConfig, confirmedHoles, startingHole);
+          const conejaBets = calculateConejaBets(conejaPlayers, confirmedScores, course, pairEngineConfig, confirmedHoles, startingHole);
         const playerWins = conejaBets
           .filter(b => b.winnerId === playerId && b.loserId === rivalId)
           .reduce((sum, b) => sum + b.amount, 0);
@@ -1683,6 +1675,11 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
     });
     return total;
   };
+
+  // Rounds closed before every match was settled only paid the first one
+  const visibleMatches = <T extends { playerIds: string[] }>(matches: T[]): T[] => isHistorical
+    ? matches.slice(0, 1)
+    : matches.filter(m => !hasMultipleGroups || m.playerIds.some(id => displayPlayers.some(p => p.id === id)));
 
   // Same rule as the engine; closed rounds keep reading the base switch they were saved with
   const isTeamPressuresOn = (playerIds: string[]): boolean => isHistorical
@@ -2933,7 +2930,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
       {/* Team bet cards (Carritos/Medal por Parejas/Foursomes) — enlarged on tablets */}
       <div className="space-y-4 tab-zoom-detail empty:hidden">
       {/* All Carritos Results — only render if carritos is enabled */}
-      {effectiveBetConfig.carritos.enabled && (() => {
+      {(isHistorical ? effectiveBetConfig.carritos.enabled : isBetActiveForPlayers(effectiveBetConfig, 'carritos', displayPlayers.map(p => p.id), allPlayersForCalculations)) && (() => {
         const hasCarritosTeams = (effectiveBetConfig.carritosTeams?.length ?? 0) > 0;
         const hasLegacyCarritos = effectiveBetConfig.carritos.teamA[0] && effectiveBetConfig.carritos.teamA[1] && effectiveBetConfig.carritos.teamB[0] && effectiveBetConfig.carritos.teamB[1];
         const hasAnyConfigured = allCarritosResults.length > 0;
@@ -4147,6 +4144,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
         betConfig={hasMultipleGroups
           ? resolveConfigForGroup(effectiveBetConfig, displayPlayers[0]?.groupId)
           : effectiveBetConfig}
+        roundBetConfig={effectiveBetConfig}
         course={course}
         basePlayerId={basePlayer?.id || basePlayer?.profileId}
         confirmedHoles={confirmedHoles}
@@ -4167,6 +4165,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
         betConfig={hasMultipleGroups
           ? resolveConfigForGroup(effectiveBetConfig, displayPlayers[0]?.groupId)
           : effectiveBetConfig}
+        roundBetConfig={effectiveBetConfig}
         course={course}
         basePlayerId={basePlayer?.id || basePlayer?.profileId}
         confirmedHoles={confirmedHoles}
@@ -4209,119 +4208,44 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
         );
       })()}
 
-      {/* Sprint 3 — Sixes */}
-      {(sixesHook?.isActive && sixesHook.sixesConfig || isHistorical) &&
-        (effectiveBetConfig.sixesEnabled ?? ((effectiveBetConfig.sixesBets ?? []).length > 0)) && (() => {
-        const hookCfg = sixesHook?.sixesConfig;
-        const betInst = effectiveBetConfig.sixesBets?.[0];
-        if (!betInst && !hookCfg) return null;
-        const baseCfg: import('@/types/golf').SixesConfig = hookCfg ?? {
-          roundId: '',
-          scoringMode: (betInst?.scoringMode ?? 'lowBall') as import('@/types/golf').SixesConfig['scoringMode'],
-          cobro: (betInst?.cobro ?? 'per_hole') as import('@/types/golf').SixesConfig['cobro'],
-          amount: betInst?.amount ?? 100,
-          useHandicap: betInst?.useHandicap ?? true,
-          usePerSetAmounts: betInst?.usePerSetAmounts ?? false,
-          set1Amount: betInst?.set1Amount,
-          set2Amount: betInst?.set2Amount,
-          set3Amount: betInst?.set3Amount,
-          sets: betInst?.sets ?? [],
-        };
-        const hookHasEmptySets = hookCfg && (!hookCfg.sets || hookCfg.sets.length < 3 || hookCfg.sets.some(s => [...s.team1, ...s.team2].some(id => !id)));
-        const mergedSixesConfig = (hookHasEmptySets || !hookCfg) && betInst?.sets?.length >= 3
-          ? { ...baseCfg, sets: betInst.sets, scoringMode: betInst.scoringMode as any, cobro: betInst.cobro as any, amount: betInst.amount, useHandicap: betInst.useHandicap, teamHandicaps: betInst.teamHandicaps, handicapConfig: betInst.handicapConfig }
-          : { ...baseCfg, teamHandicaps: betInst?.teamHandicaps, handicapConfig: betInst?.handicapConfig };
-        if (!mergedSixesConfig.sets?.length) return null;
-        return (
-          <SixesResultsCard
-            startingHole={groupBetsStartingHole}
-            players={allPlayersForCalculations}
-            sixesConfig={mergedSixesConfig}
-            scores={scores}
-            course={course}
-            basePlayerId={basePlayer?.id || basePlayer?.profileId || ''}
-            isDisabled={isTeamBetDisabled('sixes-primary')}
-            onToggleDisabled={!isHistorical && onBetConfigChange ? () => toggleTeamBetDisabled('sixes-primary') : undefined}
-          />
-        );
-      })()}
-
-      {/* Sprint 3 — Vegas */}
-      {(vegasHook?.isActive && vegasHook.vegasConfig || isHistorical) &&
-        (effectiveBetConfig.vegasEnabled ?? ((effectiveBetConfig.vegasBets ?? []).length > 0)) && (() => {
-        const hookCfg = vegasHook?.vegasConfig;
-        const betInst = effectiveBetConfig.vegasBets?.[0];
-        if (!betInst && !hookCfg) return null;
-        if (!betInst?.playerAId && !hookCfg?.playerAId) return null;
-        const baseCfg: import('@/types/golf').VegasConfig = hookCfg ?? {
-          roundId: '',
-          valuePerPoint: betInst?.valuePerPoint ?? 10,
-          useHandicap: betInst?.useHandicap ?? false,
-          birdieMultiplier: betInst?.birdieMultiplier ?? false,
-          variant: (betInst?.variant ?? 'fixed') as import('@/types/golf').VegasConfig['variant'],
-          playerAId: betInst?.playerAId ?? '',
-          playerBId: betInst?.playerBId ?? '',
-          playerCId: betInst?.playerCId ?? '',
-          playerDId: betInst?.playerDId ?? '',
-          useSegmentAmounts: betInst?.useSegmentAmounts ?? false,
-          frontAmount: betInst?.frontAmount,
-          backAmount: betInst?.backAmount,
-          set1Amount: betInst?.set1Amount,
-          set2Amount: betInst?.set2Amount,
-          set3Amount: betInst?.set3Amount,
-        };
-        const mergedVegasConfig = {
-          ...baseCfg,
-          teamHandicaps: betInst?.teamHandicaps,
-          handicapConfig: betInst?.handicapConfig,
-          ...(betInst ? {
-            variant: betInst.variant as any,
-            valuePerPoint: betInst.valuePerPoint,
-            useHandicap: betInst.useHandicap,
-            birdieMultiplier: betInst.birdieMultiplier,
-            ...(!baseCfg.playerAId && betInst.playerAId ? {
-              playerAId: betInst.playerAId,
-              playerBId: betInst.playerBId,
-              playerCId: betInst.playerCId,
-              playerDId: betInst.playerDId,
-            } : {}),
-          } : {}),
-        };
-        return (
-          <VegasResultsCard
-            players={allPlayersForCalculations}
-            vegasConfig={mergedVegasConfig}
-            scores={scores}
-            course={course}
-            basePlayerId={basePlayer?.id || basePlayer?.profileId || ''}
-            isDisabled={isTeamBetDisabled('vegas-primary')}
-            onToggleDisabled={!isHistorical && onBetConfigChange ? () => toggleTeamBetDisabled('vegas-primary') : undefined}
-            startingHole={startingHole}
-          />
-        );
-      })()}
-
-      {/* Sprint 3 — Nines */}
-      {(effectiveBetConfig.ninesBets ?? []).some((b: any) => b.playerIds?.length >= 3) &&
-        (ninesHook?.ninesConfig || isHistorical) && (() => {
-        const betInst = (effectiveBetConfig.ninesBets ?? []).find((b: any) => b.playerIds?.length >= 3) as any;
-        if (!betInst) return null;
-        const ninesCfg: import('@/types/golf').NinesConfig = ninesHook?.ninesConfig ?? {
-          roundId: '',
-          valuePerPoint: betInst.valuePerPoint ?? 10,
-          playerIds: betInst.playerIds,
-        };
-        return (
-          <NinesResultsCard
-            startingHole={groupBetsStartingHole}
-            players={allPlayersForCalculations}
-            ninesConfig={ninesCfg}
-            scores={scores}
-            course={course}
-            basePlayerId={basePlayer?.id || basePlayer?.profileId || ''}
-          />
-        );
-      })()}
+      {/* Sixes / Vegas / Nines — one card per match with a member in the displayed group */}
+      {visibleMatches(getSixesMatches(effectiveBetConfig, allPlayersForCalculations)).map(m => (
+        <SixesResultsCard
+          key={m.key}
+          startingHole={groupBetsStartingHole}
+          players={allPlayersForCalculations}
+          sixesConfig={m.config}
+          scores={scores}
+          course={course}
+          basePlayerId={basePlayer?.id || basePlayer?.profileId || ''}
+          isDisabled={m.disabled}
+          onToggleDisabled={!isHistorical && onBetConfigChange ? () => toggleTeamBetDisabled(m.toggleId) : undefined}
+        />
+      ))}
+      {visibleMatches(getVegasMatches(effectiveBetConfig, allPlayersForCalculations)).map(m => (
+        <VegasResultsCard
+          key={m.key}
+          players={allPlayersForCalculations}
+          vegasConfig={m.config}
+          scores={scores}
+          course={course}
+          basePlayerId={basePlayer?.id || basePlayer?.profileId || ''}
+          isDisabled={m.disabled}
+          onToggleDisabled={!isHistorical && onBetConfigChange ? () => toggleTeamBetDisabled(m.toggleId) : undefined}
+          startingHole={startingHole}
+        />
+      ))}
+      {visibleMatches(getNinesMatches(effectiveBetConfig)).map(m => (
+        <NinesResultsCard
+          key={m.key}
+          startingHole={groupBetsStartingHole}
+          players={allPlayersForCalculations}
+          ninesConfig={m.config}
+          scores={scores}
+          course={course}
+          basePlayerId={basePlayer?.id || basePlayer?.profileId || ''}
+        />
+      ))}
       </div>
 
       <AlertDialog open={!!confirmRemoveCross} onOpenChange={(o) => { if (!o) setConfirmRemoveCross(null); }}>

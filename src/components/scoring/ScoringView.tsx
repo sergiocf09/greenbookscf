@@ -1,3 +1,5 @@
+import { resolveConfigForGroup } from '@/lib/groupBetOverrides';
+import { getSixesMatches } from '@/lib/bets/listTeamBets';
 import { trs } from '@/i18n/tr';
 import { useTranslation } from 'react-i18next';
 import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
@@ -46,7 +48,6 @@ interface ScoringViewProps {
   onWolfResolve?: (holeNumber: number, result: 'won' | 'lost' | 'tied') => Promise<void>;
   onWolfRevert?: (holeNumber: number) => Promise<void>;
   onWolfRecalculate?: (holeNumber: number) => Promise<void>;
-  sixesConfig?: SixesConfig;
   startingHole?: 1 | 10;
 }
 
@@ -119,7 +120,6 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
   onWolfResolve,
   onWolfRevert,
   onWolfRecalculate,
-  sixesConfig,
   startingHole = 1,
 }) => {
   const { t } = useTranslation();
@@ -228,6 +228,10 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
   }, [displayPlayers, confirmHole, isHoleConfirmedForDisplayGroup, setCurrentHole, onWolfResolve, onWolfRecalculate, wolfConfig, wolfHoleStates, players, scores, course, activeHoles, startingHole]);
 
   // Wolf: check if decision is needed before confirming
+  // Bets captured here follow the displayed group's own matrix
+  const groupBetConfig = useMemo(() => resolveConfigForGroup(betConfig, displayPlayers[0]?.groupId), [betConfig, displayPlayers]);
+  const sixesMatches = useMemo(() => getSixesMatches(betConfig, displayPlayers)
+    .filter(m => !m.disabled && m.playerIds.every(id => displayPlayers.some(p => p.id === id))), [betConfig, displayPlayers]);
   const wolfEnabled = !!(betConfig?.wolfSetup?.enabled);
   const wolfNeedsDecision = !!(
     wolfEnabled &&
@@ -258,14 +262,15 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
       <HoleNavigationBar currentHole={currentHole} setCurrentHole={setCurrentHole} isHoleConfirmedForDisplayGroup={isHoleConfirmedForDisplayGroup} activeHoles={activeHoles} />
 
       {/* Sixes Badge */}
-      {sixesConfig && sixesConfig.sets && sixesConfig.sets.length > 0 && (
+      {sixesMatches.map(m => (
         <SixesActiveBadge
+          key={m.key}
           currentHole={currentHole}
-          sixesConfig={sixesConfig}
+          sixesConfig={m.config}
           startingHole={startingHole}
           players={displayPlayers}
         />
-      )}
+      ))}
 
       {/* Wolf Decision Panel — prominent at top */}
       {wolfEnabled && wolfConfig && players.length >= 4 && (() => {
@@ -342,12 +347,12 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
           const isBasePlayer = player.profileId === profile?.id;
 
           // Zoológico inline state per player+hole
-          const zooEnabled = betConfig.zoologico?.enabled && !!onAddZooEvent;
+          const zooEnabled = groupBetConfig.zoologico?.enabled && !!onAddZooEvent;
           const zooEnabledAnimals = zooEnabled
-            ? (betConfig.zoologico?.enabledAnimals || ['camello', 'pez', 'gorila'])
+            ? (groupBetConfig.zoologico?.enabledAnimals || ['camello', 'pez', 'gorila'])
             : undefined;
           const playerHoleZooEvents = zooEnabled
-            ? (betConfig.zoologico?.events || []).filter(e => e.playerId === player.id && e.holeNumber === currentHole)
+            ? (groupBetConfig.zoologico?.events || []).filter(e => e.playerId === player.id && e.holeNumber === currentHole)
             : [];
           const zooCounts: Partial<Record<import('@/types/golf').ZooAnimalType, number>> = {};
           for (const e of playerHoleZooEvents) {
@@ -405,7 +410,7 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
             <div className="pointer-events-auto">
               <OyesesDialog
                 players={displayPlayers}
-                betConfig={betConfig}
+                betConfig={groupBetConfig}
                 basePlayerId={profile?.id}
                 currentHole={currentHole}
                 isPar3={holePar === 3}
@@ -481,12 +486,12 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
         )}
         
         {/* Zoológico Button */}
-        {betConfig.zoologico?.enabled && onAddZooEvent && (
+        {groupBetConfig.zoologico?.enabled && onAddZooEvent && (
           <ZoologicoDialog
             players={getAllPlayersFromAllGroups(players, playerGroups)}
-            events={betConfig.zoologico?.events || []}
-            enabledAnimals={betConfig.zoologico?.enabledAnimals || ['camello', 'pez', 'gorila']}
-            valuePerOccurrence={betConfig.zoologico?.valuePerOccurrence ?? 10}
+            events={groupBetConfig.zoologico?.events || []}
+            enabledAnimals={groupBetConfig.zoologico?.enabledAnimals || ['camello', 'pez', 'gorila']}
+            valuePerOccurrence={groupBetConfig.zoologico?.valuePerOccurrence ?? 10}
             onAddEvent={onAddZooEvent}
             onUpdateEvent={onUpdateZooEvent}
             onDeleteEvent={onDeleteZooEvent}

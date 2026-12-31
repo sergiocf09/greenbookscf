@@ -93,7 +93,7 @@ export const calculateAllBets = (
   
   // Convert Coneja bets to BetSummary format (scoped PER GROUP)
   const conejaSummaries: BetSummary[] = [];
-  if (config.coneja?.enabled && players.length >= 2) {
+  if (players.length >= 2) {
     const playersByGroup = groupPlayersByGroup(players);
     
     playersByGroup.forEach(groupPlayers => {
@@ -133,7 +133,7 @@ export const calculateAllBets = (
   
   // Single gate for every bet: whatever is switched off in the matrix for a
   // group never reaches the balances. Round-wide pools (Medal General, Putts,
-  // GIR, Stableford) are ruled by the base config inside their own engines.
+  // GIR, Stableford) decide their players per group in getRoundPools.
   const groupByPlayer = new Map(players.map(p => [p.id, p.groupId]));
   const activeOnly = (betKey: keyof BetConfig, summaries: BetSummary[]): BetSummary[] => {
     const enabledByGroup = new Map<string | undefined, boolean>();
@@ -145,11 +145,22 @@ export const calculateAllBets = (
     return summaries.filter(s => isOn(s.playerId) && isOn(s.vsPlayer));
   };
 
+  // Bets whose engine reads the round config directly: when a group changed the
+  // bet in its matrix, each group is settled with its own config.
+  const perGroup = (betKey: keyof BetConfig, settle: (groupConfig: BetConfig) => BetSummary[]): BetSummary[] => {
+    const groupIds = [...new Set(players.map(p => p.groupId))];
+    if (!groupIds.some(id => id && config.groupBetOverrides?.[id]?.[betKey])) return activeOnly(betKey, settle(config));
+    return groupIds
+      .filter(id => isBetEnabledForGroup(config, betKey, id))
+      .flatMap(id => settle(resolveConfigForGroup(config, id))
+        .filter(s => groupByPlayer.get(s.playerId) === id && groupByPlayer.get(s.vsPlayer) === id));
+  };
+
   const allSummaries = [
     ...activeOnly('medal', calculateMedalBets(players, scores, config, course, bilateralHandicaps, startingHole)),
     ...activeOnly('pressures', calculatePressureBets(players, scores, config, course, bilateralHandicaps, startingHole)),
-    ...activeOnly('matchPlay', calculateMatchPlayBets(players, scores, config, course, bilateralHandicaps, startingHole)),
-    ...activeOnly('bloques', calculateBloquesBets(players, scores, config, course, bilateralHandicaps, startingHole)),
+    ...perGroup('matchPlay', groupConfig => calculateMatchPlayBets(players, scores, groupConfig, course, bilateralHandicaps, startingHole)),
+    ...perGroup('bloques', groupConfig => calculateBloquesBets(players, scores, groupConfig, course, bilateralHandicaps, startingHole)),
     ...activeOnly('skins', calculateSkinsBets(players, scores, config, course, bilateralHandicaps, startingHole)),
     ...activeOnly('caros', calculateCarosBets(players, scores, config, course, bilateralHandicaps, startingHole)),
     ...activeOnly('oyeses', calculateOyesesBets(players, scores, config, course, startingHole)),
@@ -158,7 +169,7 @@ export const calculateAllBets = (
     ...activeOnly('culebras', calculateCulebrasBets(players, scores, config, startingHole)),
     ...activeOnly('pinguinos', calculatePinguinosBets(players, scores, config, course, startingHole)),
     ...activeOnly('zoologico', calculateZoologicoBets(players, config, startingHole)),
-    ...activeOnly('rayas', calculateRayasBets(players, scores, config, course, bilateralHandicaps, startingHole)),
+    ...perGroup('rayas', groupConfig => calculateRayasBets(players, scores, groupConfig, course, bilateralHandicaps, startingHole)),
     ...calculateMedalGeneralBets(players, scores, config, course, startingHole),
     ...calculatePuttsGeneralBets(players, scores, config, course, startingHole),
     ...calculateGIRGeneralBets(players, scores, config, course, startingHole),
