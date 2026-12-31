@@ -253,22 +253,24 @@ export function PlayViews(props: PlayViewsProps) {
                 },
               }));
             }}
+            wolfHook={wolf}
             wolfConfig={wolf.wolfConfig ?? undefined}
             wolfHoleStates={wolf.holeStates}
+            canManageWolf={(groupId) => adminInfo.canEditGroup(groupId ?? roundState.groupId)}
             currentUserId={profile?.id ?? undefined}
             isOrganizer={profile?.id === roundState.organizerProfileId}
-            onWolfDecision={async (holeNumber, partnerIds, wentSolo, redemptionMode, redemptionWolfId, allInAmount) => {
-              const wolfId = redemptionWolfId ?? wolf.getCurrentWolfId(holeNumber) ?? '';
-              await wolf.saveDecision(holeNumber, wolfId, partnerIds, wentSolo, redemptionMode, allInAmount);
+            onWolfDecision={async (holeNumber, partnerIds, wentSolo, redemptionMode, redemptionWolfId, allInAmount, groupId) => {
+              const wolfId = redemptionWolfId ?? wolf.getCurrentWolfId(holeNumber, groupId) ?? '';
+              await wolf.saveDecision(holeNumber, wolfId, partnerIds, wentSolo, redemptionMode, allInAmount, groupId);
             }}
-            onWolfResolve={async (holeNumber, result) => {
-              await wolf.resolveHole(holeNumber, result);
+            onWolfResolve={async (holeNumber, result, groupId) => {
+              await wolf.resolveHole(holeNumber, result, groupId);
             }}
-            onWolfRevert={async (holeNumber) => {
-              await wolf.revertDecision(holeNumber);
+            onWolfRevert={async (holeNumber, groupId) => {
+              await wolf.revertDecision(holeNumber, groupId);
             }}
-            onWolfRecalculate={async (holeNumber) => {
-              await wolf.recalculateHole(holeNumber);
+            onWolfRecalculate={async (holeNumber, groupId) => {
+              await wolf.recalculateHole(holeNumber, groupId);
             }}
           />
         </ErrorBoundary>

@@ -743,6 +743,10 @@ export type WolfTiming = 'A' | 'B' | 'C';
 
 export interface WolfConfig {
   roundId: string;
+  /** Playing group that owns this Loba; undefined is legacy Group 1. */
+  groupId?: string;
+  /** Cancellation id used by the dashboard/snapshot ledger. */
+  betId?: string;
   /** Valor total del hoyo en pesos. Se divide entre nWinners×nLosers pares. */
   holeValue: number; scoringMode: WolfScoringMode;
   useHandicap: boolean; timing: WolfTiming; carryover: boolean;
@@ -752,7 +756,7 @@ export interface WolfConfig {
 }
 
 export interface WolfHoleState {
-  roundId: string; holeNumber: number; wolfPlayerId: string;
+  roundId: string; groupId?: string; holeNumber: number; wolfPlayerId: string;
   partnerIds: string[]; wentSolo: boolean;
   result: 'won' | 'lost' | 'tied' | null;
   effectiveAmount: number | null; carryoverHoles: number;

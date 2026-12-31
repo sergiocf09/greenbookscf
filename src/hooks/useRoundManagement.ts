@@ -16,13 +16,13 @@ import { initialsFromPlayerName, validatePlayerName, formatPlayerName } from '@/
 import { generateRoundSnapshot } from '@/lib/roundSnapshot';
 import { saveSnapshotWithRecovery } from '@/lib/snapshotSaveRecovery';
 import { BetSummary, calculateAllBets, getPressureEvolution } from '@/lib/betCalculations';
-import { calculateWolfBets, normalizeWolfSetup } from '@/lib/bets/wolf';
+import { normalizeWolfSetup } from '@/lib/bets/wolf';
+import { buildWolfGroups, calculateWolfGroupsBets } from '@/lib/bets/wolfGroups';
 import { calculateSixesBets } from '@/lib/bets/sixes';
 import { calculateVegasBets } from '@/lib/bets/vegas';
 import { calculateNinesBets } from '@/lib/bets/nines';
-import { isWolfSettlementActive } from '@/lib/teamBetPersistence';
 import { settleNinesMatches, settleSixesMatches, settleVegasMatches } from '@/lib/bets/listTeamBets';
-import type { WolfConfig, WolfHoleState, SixesConfig, VegasConfig, NinesConfig } from '@/types/golf';
+import type { SixesConfig, VegasConfig, NinesConfig } from '@/types/golf';
 import { buildCrossPairConfig, isCrossGroupPairInMap, keepCrossPairSummaries } from '@/lib/crossGroupBalance';
 import { parseLocalDate } from '@/lib/dateUtils';
 import { isBetEnabledAnywhere } from '@/lib/groupBetOverrides';
@@ -1427,41 +1427,33 @@ export const useRoundManagement = ({
         const rId = roundState.id!;
 
         // ── WOLF ──────────────────────────────────────────────────────────────
-        const [{ data: wolfCfgRow }, { data: wolfStates }] = await Promise.all([
-          supabase.from('wolf_config').select('*').eq('round_id', rId).maybeSingle(),
+        const [wolfCfgResult, wolfStatesResult, wolfGroupsResult] = await Promise.all([
+          supabase.from('wolf_config').select('*').eq('round_id', rId),
           supabase.from('wolf_hole_state').select('*').eq('round_id', rId).order('hole_number'),
+          supabase.from('round_groups').select('id, group_number').eq('round_id', rId),
         ]);
-        if (wolfCfgRow && wolfStates && isWolfSettlementActive(normalizedBetConfig)) {
-          const wolfSetupForClose = normalizedBetConfig.wolfSetup;
-          const wolfConfig: WolfConfig = {
-            roundId: wolfCfgRow.round_id,
-            holeValue: wolfCfgRow.hole_value ?? wolfCfgRow.amount_per_hole,
-            scoringMode: wolfCfgRow.scoring_mode as WolfConfig['scoringMode'],
-            useHandicap: wolfCfgRow.use_handicap,
-            timing: wolfCfgRow.timing as WolfConfig['timing'],
-            carryover: wolfCfgRow.carryover,
-            playerOrder: wolfCfgRow.player_order ?? [],
-            participantIds: wolfCfgRow.participant_ids ?? [],
-            playerHandicaps: wolfSetupForClose?.playerHandicaps ?? (wolfCfgRow.player_handicaps as any) ?? [],
-          };
-          const holeStates: WolfHoleState[] = (wolfStates as any[]).map(s => ({
-            roundId: s.round_id,
-            holeNumber: s.hole_number,
-            wolfPlayerId: s.wolf_player_id,
-            partnerIds: s.partner_ids ?? [],
-            wentSolo: s.went_solo,
-            result: s.result ?? null,
-            effectiveAmount: s.effective_amount ?? null,
-            carryoverHoles: Math.max(s.carryover_holes ?? 0, 0),
-            redemptionMode: s.redemption_mode ?? undefined,
-            allInAmount: s.all_in_amount ?? undefined,
-          }));
-          const wolfPlayers = wolfConfig.participantIds.length > 0
-            ? sanitizedPlayers.filter(p => wolfConfig.participantIds.includes(p.id))
-            : sanitizedPlayers;
-          sprint3Summaries.push(...calculateWolfBets(wolfPlayers, wolfConfig, holeStates, confirmedScoresForClose, course, roundState.startingHole));
-          devLog(`[CLOSE] Wolf: ${sprint3Summaries.filter(s => s.betType === 'Wolf' && s.amount > 0).length} winning entries`);
-        }
+        if (wolfCfgResult.error) throw wolfCfgResult.error;
+        if (wolfStatesResult.error) throw wolfStatesResult.error;
+        const mainGroupId = (wolfGroupsResult.data ?? []).find((g: any) => g.group_number === 1)?.id
+          ?? roundState.groupId
+          ?? sanitizedPlayers[0]?.groupId;
+        const wolfGroups = buildWolfGroups(
+          wolfCfgResult.data ?? [],
+          wolfStatesResult.data ?? [],
+          sanitizedPlayers,
+          mainGroupId ?? undefined,
+          roundState.startingHole,
+        );
+        const wolfSummaries = calculateWolfGroupsBets(
+          wolfGroups,
+          normalizedBetConfig,
+          confirmedScoresForClose,
+          course,
+          roundState.startingHole,
+          mainGroupId ?? undefined,
+        );
+        sprint3Summaries.push(...wolfSummaries);
+        devLog(`[CLOSE] Wolf: ${wolfSummaries.filter(s => s.betType === 'Wolf' && s.amount > 0).length} winning entries`);
 
         // ── SIXES / VEGAS / NINES ─────────────────────────────────────────────
         // Settled match by match from the round config, exactly like the dashboard.

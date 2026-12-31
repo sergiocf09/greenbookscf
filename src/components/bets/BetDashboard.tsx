@@ -10,7 +10,7 @@ import { fmtMoney, roundToNearest5, roundGroupToNearest5Map } from '@/lib/format
 import { useSlidingPersistence } from '@/hooks/useSlidingPersistence';
 import { cn } from '@/lib/utils';
 import { RoundHolesBadge } from '@/components/RoundHolesBadge';
-import { Player, PlayerScore, BetConfig, GolfCourse, MarkerState, markerInfo, BetOverride, CarritosTeamBet, BilateralHandicap, PlayerGroup } from '@/types/golf';
+import { Player, PlayerScore, BetConfig, GolfCourse, MarkerState, markerInfo, BetOverride, CarritosTeamBet, BilateralHandicap, PlayerGroup, WolfConfig } from '@/types/golf';
 import { SnapshotPlayerBalance, SnapshotLedgerEntry, SnapshotPairBreakdowns, SnapshotPairSegmentResults, snapshotLedgerToBetSummaries } from '@/lib/roundSnapshot';
 import { calculateStrokesPerHole, calculateStrokesPerHoleWithHalf, getNineHoles } from '@/lib/handicapUtils';
 import { isBetActiveForPlayers, isBetEnabledAnywhere, resolveConfigForGroup } from '@/lib/groupBetOverrides';
@@ -94,10 +94,10 @@ import { useWolf } from '@/hooks/useWolf';
 import { useSixes } from '@/hooks/useSixes';
 import { useVegas } from '@/hooks/useVegas';
 import { useNines } from '@/hooks/useNines';
-import { isWolfSettlementActive } from '@/lib/teamBetPersistence';
+import { getWolfBetToggleId, isWolfSettlementActive } from '@/lib/teamBetPersistence';
+import { calculateWolfGroupsBets, type WolfGroupData } from '@/lib/bets/wolfGroups';
 import { getNinesMatches, getSixesMatches, getVegasMatches, settleNinesMatches, settleSixesMatches, settleVegasMatches } from '@/lib/bets/listTeamBets';
 import { calculateNinesBets } from '@/lib/bets/nines';
-import { calculateWolfBets } from '@/lib/bets/wolf';
 import { calculateSixesBets } from '@/lib/bets/sixes';
 import { calculateVegasBets } from '@/lib/bets/vegas';
 import { sortHolesByPlayOrder } from '@/lib/bets/shared';
@@ -418,17 +418,18 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
     [startingHole, isHistorical, effectiveBetConfig, allPlayersForCalculations, confirmedScores, course]
   );
 
-  const wolfSettlementActive = isWolfSettlementActive(effectiveBetConfig);
-
-  // Wolf summaries (team bet — Balance General pattern)
+  // Wolf summaries: every active group's Loba, settled through the same path as close.
   const wolfBetSummaries = useMemo(() => {
-    if (isHistorical || !wolfHook?.wolfConfig || !wolfHook.holeStates) return [];
-    if (!wolfSettlementActive) return [];
-    const wolfPlayers = (wolfHook.wolfConfig.participantIds?.length ?? 0) > 0
-      ? allPlayersForCalculations.filter(p => wolfHook.wolfConfig!.participantIds!.includes(p.id))
-      : allPlayersForCalculations;
-    return calculateWolfBets(wolfPlayers, wolfHook.wolfConfig, wolfHook.holeStates, confirmedScores, course, startingHole);
-  }, [startingHole, isHistorical, wolfHook?.wolfConfig, wolfHook?.holeStates, allPlayersForCalculations, wolfSettlementActive, confirmedScores, course]);
+    if (isHistorical || !wolfHook?.wolfGroups) return [];
+    return calculateWolfGroupsBets(
+      wolfHook.wolfGroups,
+      effectiveBetConfig,
+      confirmedScores,
+      course,
+      startingHole,
+      wolfHook.mainGroupId,
+    );
+  }, [startingHole, isHistorical, wolfHook?.wolfGroups, wolfHook?.mainGroupId, effectiveBetConfig, confirmedScores, course]);
 
   // Sixes / Vegas summaries: one settlement per configured match
   const sixesBetSummaries = useMemo(
@@ -1894,6 +1895,38 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
   const groupCardConfig = followsGroupMatrix && displayPlayers.every(p => p.groupId === displayGroupId)
     ? resolveConfigForGroup(effectiveBetConfig, displayGroupId)
     : effectiveBetConfig;
+
+  const wolfCards = useMemo<WolfGroupData[]>(() => {
+    const source = wolfHook?.wolfGroups ?? [];
+    if (source.length > 0) {
+      const visible = followsGroupMatrix
+        ? source.filter(group => group.players.some(player => displayPlayers.some(p => p.id === player.id)))
+        : source.slice(0, 1);
+      return visible.filter(group => isHistorical
+        ? (followsGroupMatrix ? isWolfSettlementActive(effectiveBetConfig, group.groupId, wolfHook?.mainGroupId) : effectiveBetConfig.wolfSetup?.enabled === true)
+        : isWolfSettlementActive(effectiveBetConfig, group.groupId, wolfHook?.mainGroupId));
+    }
+    if (isHistorical && effectiveBetConfig.wolfSetup?.enabled) {
+      const setup = effectiveBetConfig.wolfSetup;
+      return [{
+        groupId: displayGroupId,
+        config: {
+          roundId: '',
+          holeValue: setup.holeValue ?? 10,
+          scoringMode: (setup.scoringMode ?? 'lowBall') as WolfConfig['scoringMode'],
+          useHandicap: setup.useHandicap ?? true,
+          timing: (setup.timing ?? 'B') as WolfConfig['timing'],
+          carryover: setup.carryover ?? true,
+          playerOrder: setup.playerOrder ?? [],
+          participantIds: setup.playerOrder ?? [],
+          playerHandicaps: setup.playerHandicaps ?? [],
+        },
+        holeStates: [],
+        players: allPlayersForCalculations,
+      }];
+    }
+    return [];
+  }, [wolfHook?.wolfGroups, wolfHook?.mainGroupId, followsGroupMatrix, displayPlayers, isHistorical, effectiveBetConfig, displayGroupId, allPlayersForCalculations]);
 
   // Players to show in "Balance vs" section
   // Always follows displayGroupIndex (the group selected in "Ver Grupo")
@@ -4182,38 +4215,29 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
       />
 
 
-      {/* Sprint 3 — Wolf */}
-      {(wolfHook?.isActive && wolfHook.wolfConfig || (isHistorical && effectiveBetConfig.wolfSetup?.enabled)) &&
-        effectiveBetConfig.wolfSetup?.enabled === true && (() => {
-        const wConfig = wolfHook?.wolfConfig ?? {
-          roundId: '',
-          holeValue: effectiveBetConfig.wolfSetup?.holeValue ?? 10,
-          scoringMode: (effectiveBetConfig.wolfSetup?.scoringMode ?? 'lowBall') as import('@/types/golf').WolfConfig['scoringMode'],
-          useHandicap: effectiveBetConfig.wolfSetup?.useHandicap ?? true,
-          timing: (effectiveBetConfig.wolfSetup?.timing ?? 'B') as import('@/types/golf').WolfConfig['timing'],
-          carryover: effectiveBetConfig.wolfSetup?.carryover ?? true,
-          playerOrder: effectiveBetConfig.wolfSetup?.playerOrder ?? [],
-          participantIds: effectiveBetConfig.wolfSetup?.playerOrder ?? [],
-          playerHandicaps: effectiveBetConfig.wolfSetup?.playerHandicaps ?? [],
-        };
-        const wStates = wolfHook?.holeStates ?? [];
-        const wPlayers = wConfig.participantIds.length > 0
-          ? allPlayersForCalculations.filter(p => wConfig.participantIds.includes(p.id))
-          : allPlayersForCalculations;
+      {/* Sprint 3 — one independent Wolf card per active group */}
+      {wolfCards.map(group => {
+        const toggleId = getWolfBetToggleId(group.groupId, wolfHook?.mainGroupId);
+        const wPlayers = group.players.length > 0
+          ? group.players
+          : group.config.participantIds.length > 0
+            ? allPlayersForCalculations.filter(p => group.config.participantIds.includes(p.id))
+            : allPlayersForCalculations;
         return (
           <WolfResultsCard
+            key={group.groupId ?? 'main'}
             startingHole={groupBetsStartingHole}
             players={wPlayers}
-            wolfConfig={wConfig}
-            holeStates={wStates}
+            wolfConfig={group.config}
+            holeStates={group.holeStates}
             scores={scores}
             course={course}
             basePlayerId={basePlayer?.id || basePlayer?.profileId || ''}
-            isDisabled={isTeamBetDisabled('wolf-primary')}
-            onToggleDisabled={!isHistorical && onBetConfigChange ? () => toggleTeamBetDisabled('wolf-primary') : undefined}
+            isDisabled={isTeamBetDisabled(toggleId)}
+            onToggleDisabled={!isHistorical && onBetConfigChange ? () => toggleTeamBetDisabled(toggleId) : undefined}
           />
         );
-      })()}
+      })}
 
       {/* Sixes / Vegas / Nines — one card per match with a member in the displayed group */}
       {visibleMatches(getSixesMatches(effectiveBetConfig, allPlayersForCalculations)).map(m => (

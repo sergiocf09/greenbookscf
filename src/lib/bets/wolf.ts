@@ -324,8 +324,8 @@ export const calculateWolfBets = (
         const amount = roundAllIn
           ? (Math.floor(winnerCents / nL) + ((li + wi) % nL >= nL - winnerCents % nL ? 1 : 0)) / 100
           : amountPerPair;
-        summaries.push({ playerId: wId, vsPlayer: lId, betType: 'Wolf', amount, segment: 'hole', holeNumber: state.holeNumber, description: desc });
-        summaries.push({ playerId: lId, vsPlayer: wId, betType: 'Wolf', amount: -amount, segment: 'hole', holeNumber: state.holeNumber, description: `vs ${desc}` });
+        summaries.push({ playerId: wId, vsPlayer: lId, betType: 'Wolf', amount, segment: 'hole', holeNumber: state.holeNumber, description: desc, betId: config.betId });
+        summaries.push({ playerId: lId, vsPlayer: wId, betType: 'Wolf', amount: -amount, segment: 'hole', holeNumber: state.holeNumber, description: `vs ${desc}`, betId: config.betId });
       }));
     });
   return summaries;

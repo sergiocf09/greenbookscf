@@ -2791,6 +2791,7 @@ export type Database = {
           amount_per_hole: number
           carryover: boolean
           created_at: string
+          group_id: string | null
           hole_value: number | null
           id: string
           participant_ids: string[]
@@ -2806,6 +2807,7 @@ export type Database = {
           amount_per_hole?: number
           carryover?: boolean
           created_at?: string
+          group_id?: string | null
           hole_value?: number | null
           id?: string
           participant_ids?: string[]
@@ -2820,6 +2822,7 @@ export type Database = {
           amount_per_hole?: number
           carryover?: boolean
           created_at?: string
+          group_id?: string | null
           hole_value?: number | null
           id?: string
           participant_ids?: string[]
@@ -2832,9 +2835,16 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "wolf_config_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "round_groups"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "wolf_config_round_id_fkey"
             columns: ["round_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "rounds"
             referencedColumns: ["id"]
           },
@@ -2847,6 +2857,7 @@ export type Database = {
           created_at: string
           effective_amount: number | null
           effective_hole_value: number | null
+          group_id: string | null
           hole_number: number
           id: string
           partner_ids: string[]
@@ -2864,6 +2875,7 @@ export type Database = {
           created_at?: string
           effective_amount?: number | null
           effective_hole_value?: number | null
+          group_id?: string | null
           hole_number: number
           id?: string
           partner_ids?: string[]
@@ -2880,6 +2892,7 @@ export type Database = {
           created_at?: string
           effective_amount?: number | null
           effective_hole_value?: number | null
+          group_id?: string | null
           hole_number?: number
           id?: string
           partner_ids?: string[]
@@ -2891,6 +2904,13 @@ export type Database = {
           wolf_player_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "wolf_hole_state_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "round_groups"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "wolf_hole_state_round_id_fkey"
             columns: ["round_id"]

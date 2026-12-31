@@ -3138,17 +3138,24 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
       </CardContent>
 
       {/* ── ResultsCards Sprint 3 ── */}
-      {wolfHook?.isActive && wolfHook.wolfConfig && (
-        <WolfResultsCard
-          startingHole={groupBetsStartingHole}
-          players={players}
-          wolfConfig={wolfHook.wolfConfig}
-          holeStates={wolfHook.holeStates}
-          scores={scores}
-          course={course}
-          basePlayerId={basePlayerId || ''}
-        />
-      )}
+      {wolfHook?.isActive && (() => {
+        const group = wolfHook.wolfGroups?.find(g => g.groupId === activeGroupId)
+          ?? (!activeGroupId ? wolfHook.wolfGroups?.[0] : undefined);
+        const config = wolfHook.getWolfConfig?.(activeGroupId) ?? group?.config ?? (!activeGroupId ? wolfHook.wolfConfig : null);
+        const states = wolfHook.getHoleStates?.(activeGroupId) ?? group?.holeStates ?? (!activeGroupId ? wolfHook.holeStates : []);
+        if (!config) return null;
+        return (
+          <WolfResultsCard
+            startingHole={groupBetsStartingHole}
+            players={group?.players ?? sameGroupPlayers}
+            wolfConfig={config}
+            holeStates={states}
+            scores={scores}
+            course={course}
+            basePlayerId={basePlayerId || ''}
+          />
+        );
+      })()}
 
       {sixesHook?.isActive && sixesHook.sixesConfig && (
         <SixesResultsCard

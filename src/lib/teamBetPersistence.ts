@@ -1,4 +1,5 @@
 import { BetConfig, BetOverride, Player } from '@/types/golf';
+import { resolveConfigForGroup } from './groupBetOverrides';
 
 export type TeamSettlementBet = 'wolf' | 'sixes' | 'vegas';
 
@@ -13,8 +14,22 @@ export const isTeamSettlementBetDisabled = (
   bet: TeamSettlementBet
 ): boolean => (config.disabledTeamBetIds || []).includes(TEAM_SETTLEMENT_BET_IDS[bet]);
 
-export const isWolfSettlementActive = (config: Pick<BetConfig, 'wolfSetup' | 'disabledTeamBetIds'>): boolean =>
-  config.wolfSetup?.enabled === true && !isTeamSettlementBetDisabled(config, 'wolf');
+export const getWolfBetToggleId = (groupId?: string, mainGroupId?: string): string =>
+  !groupId || groupId === 'main' || groupId === mainGroupId
+    ? TEAM_SETTLEMENT_BET_IDS.wolf
+    : `wolf-${groupId}`;
+
+export const isWolfSettlementActive = (
+  config: Pick<BetConfig, 'wolfSetup' | 'disabledTeamBetIds' | 'groupBetOverrides'>,
+  groupId?: string,
+  mainGroupId?: string,
+): boolean => {
+  const resolved = groupId && groupId !== 'main'
+    ? resolveConfigForGroup(config as BetConfig, groupId)
+    : config;
+  return resolved.wolfSetup?.enabled === true &&
+    !(config.disabledTeamBetIds ?? []).includes(getWolfBetToggleId(groupId, mainGroupId));
+};
 
 type ListBetKind = 'sixes' | 'vegas';
 type ListBetConfig = Pick<BetConfig, 'sixesEnabled' | 'sixesBets' | 'vegasEnabled' | 'vegasBets' | 'disabledTeamBetIds' | 'groupBetOverrides'>;
@@ -87,8 +102,9 @@ const overrideAppliesToLedgerEntry = (
 export const getCanceledTeamBetLedgerViolations = (
   config: Pick<BetConfig, 'wolfSetup' | 'sixesEnabled' | 'sixesBets' | 'vegasEnabled' | 'vegasBets' | 'disabledTeamBetIds' | 'betOverrides' | 'groupBetOverrides'>,
   ledger: LedgerLike[],
-  players: Pick<Player, 'id' | 'profileId'>[] = []
+  players: Pick<Player, 'id' | 'profileId' | 'groupId'>[] = []
 ): string[] => {
+  const mainGroupId = players[0]?.groupId;
   const activeByBet: Record<TeamSettlementBet, boolean> = {
     wolf: isWolfSettlementActive(config),
     sixes: isSixesSettlementActive(config),
@@ -101,7 +117,14 @@ export const getCanceledTeamBetLedgerViolations = (
 
     const pairLabel = `${entry.fromPlayerId}::${entry.toPlayerId}`;
     const violations: string[] = [];
-    if (!activeByBet[teamBet]) {
+    let isActive = activeByBet[teamBet];
+    if (teamBet === 'wolf' && players.length > 0) {
+      const fromPlayer = players.find(p => p.id === entry.fromPlayerId || p.profileId === entry.fromPlayerId);
+      const toPlayer = players.find(p => p.id === entry.toPlayerId || p.profileId === entry.toPlayerId);
+      const groupIds = new Set([fromPlayer?.groupId, toPlayer?.groupId]);
+      isActive = [...groupIds].every(groupId => isWolfSettlementActive(config, groupId, mainGroupId));
+    }
+    if (!isActive) {
       violations.push(`Canceled ${entry.betType} ledger entry recreated for pair ${pairLabel}`);
     }
     if ((config.betOverrides || []).some(override => overrideAppliesToLedgerEntry(override, entry, players))) {
@@ -114,7 +137,7 @@ export const getCanceledTeamBetLedgerViolations = (
 export const assertNoCanceledTeamBetLedgerEntries = (
   config: Pick<BetConfig, 'wolfSetup' | 'sixesEnabled' | 'sixesBets' | 'vegasEnabled' | 'vegasBets' | 'disabledTeamBetIds' | 'betOverrides' | 'groupBetOverrides'>,
   ledger: LedgerLike[],
-  players: Pick<Player, 'id' | 'profileId'>[] = []
+  players: Pick<Player, 'id' | 'profileId' | 'groupId'>[] = []
 ): void => {
   const violations = getCanceledTeamBetLedgerViolations(config, ledger, players);
   if (violations.length > 0) {

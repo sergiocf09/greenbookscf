@@ -17,6 +17,7 @@ import { SixesActiveBadge } from '@/components/bets/SixesActiveBadge';
 import { calculateWolfBets, getWolfRedemptionHole, resolveWolfHole } from '@/lib/bets/wolf';
 import { playOrderIndex } from '@/lib/bets/shared';
 import { getNineHoles } from '@/lib/handicapUtils';
+import type { useWolf } from '@/hooks/useWolf';
 import { Button } from '@/components/ui/button';
 import { Check, CheckCircle2, DollarSign, Target, AlertTriangle } from 'lucide-react';
 
@@ -40,14 +41,16 @@ interface ScoringViewProps {
   onAddZooEvent?: (event: ZooEvent) => void;
   onUpdateZooEvent?: (event: ZooEvent) => void;
   onDeleteZooEvent?: (eventId: string) => void;
+  wolfHook?: ReturnType<typeof useWolf>;
   wolfConfig?: WolfConfig;
   wolfHoleStates?: WolfHoleState[];
+  canManageWolf?: (groupId?: string) => boolean;
   currentUserId?: string;
   isOrganizer?: boolean;
-  onWolfDecision?: (holeNumber: number, partnerIds: string[], wentSolo: boolean, redemptionMode?: 'normal' | 'all_in', redemptionWolfId?: string, allInAmount?: number) => Promise<void>;
-  onWolfResolve?: (holeNumber: number, result: 'won' | 'lost' | 'tied') => Promise<void>;
-  onWolfRevert?: (holeNumber: number) => Promise<void>;
-  onWolfRecalculate?: (holeNumber: number) => Promise<void>;
+  onWolfDecision?: (holeNumber: number, partnerIds: string[], wentSolo: boolean, redemptionMode?: 'normal' | 'all_in', redemptionWolfId?: string, allInAmount?: number, groupId?: string) => Promise<void>;
+  onWolfResolve?: (holeNumber: number, result: 'won' | 'lost' | 'tied', groupId?: string) => Promise<void>;
+  onWolfRevert?: (holeNumber: number, groupId?: string) => Promise<void>;
+  onWolfRecalculate?: (holeNumber: number, groupId?: string) => Promise<void>;
   startingHole?: 1 | 10;
 }
 
@@ -112,8 +115,10 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
   onAddZooEvent,
   onUpdateZooEvent,
   onDeleteZooEvent,
-  wolfConfig,
-  wolfHoleStates,
+  wolfHook,
+  wolfConfig: legacyWolfConfig,
+  wolfHoleStates: legacyWolfHoleStates,
+  canManageWolf,
   currentUserId,
   isOrganizer,
   onWolfDecision,
@@ -189,6 +194,12 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
     [displayPlayers, scores]
   );
 
+  const groupBetConfig = useMemo(() => resolveConfigForGroup(betConfig, displayPlayers[0]?.groupId), [betConfig, displayPlayers]);
+  const wolfGroupId = displayPlayers[0]?.groupId;
+  const wolfConfig = wolfHook ? wolfHook.getWolfConfig(wolfGroupId) : legacyWolfConfig;
+  const wolfHoleStates = wolfHook ? wolfHook.getHoleStates(wolfGroupId) : legacyWolfHoleStates;
+  const wolfCanEdit = (isOrganizer ?? false) || (canManageWolf?.(wolfGroupId) ?? false);
+
   const handleConfirmHole = useCallback((holeNumber: number) => {
     const playerIds = displayPlayers.map(p => p.id);
     confirmHole(holeNumber, playerIds);
@@ -198,16 +209,16 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
       const holeState = wolfHoleStates.find(s => s.holeNumber === holeNumber) ?? null;
       if (holeState && holeState.result !== null && onWolfRecalculate) {
         // Score changed after resolution — recalculate
-        onWolfRecalculate(holeNumber);
+        onWolfRecalculate(holeNumber, wolfGroupId);
       } else if (holeState && holeState.result === null && onWolfResolve) {
         const wolfTeam = [holeState.wolfPlayerId, ...holeState.partnerIds];
-        const rivalTeam = players.filter(p => !wolfTeam.includes(p.id)).map(p => p.id);
+        const rivalTeam = displayPlayers.filter(p => !wolfTeam.includes(p.id)).map(p => p.id);
         const resolved = resolveWolfHole(
-          wolfTeam, rivalTeam, holeNumber, players, scores, course, wolfConfig, startingHole
+          wolfTeam, rivalTeam, holeNumber, displayPlayers, scores, course, wolfConfig, startingHole
         );
         const result = resolved.winner === 'wolf' ? 'won'
           : resolved.winner === 'rival' ? 'lost' : 'tied';
-        onWolfResolve(holeNumber, result);
+        onWolfResolve(holeNumber, result, wolfGroupId);
       }
     }
 
@@ -225,18 +236,17 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
     if (next !== null) {
       setTimeout(() => setCurrentHole(next), 350);
     }
-  }, [displayPlayers, confirmHole, isHoleConfirmedForDisplayGroup, setCurrentHole, onWolfResolve, onWolfRecalculate, wolfConfig, wolfHoleStates, players, scores, course, activeHoles, startingHole]);
+  }, [displayPlayers, confirmHole, isHoleConfirmedForDisplayGroup, setCurrentHole, onWolfResolve, onWolfRecalculate, wolfConfig, wolfHoleStates, wolfGroupId, scores, course, activeHoles, startingHole]);
 
   // Wolf: check if decision is needed before confirming
   // Bets captured here follow the displayed group's own matrix
-  const groupBetConfig = useMemo(() => resolveConfigForGroup(betConfig, displayPlayers[0]?.groupId), [betConfig, displayPlayers]);
   const sixesMatches = useMemo(() => getSixesMatches(betConfig, displayPlayers)
     .filter(m => !m.disabled && m.playerIds.every(id => displayPlayers.some(p => p.id === id))), [betConfig, displayPlayers]);
-  const wolfEnabled = !!(betConfig?.wolfSetup?.enabled);
+  const wolfEnabled = !!(groupBetConfig?.wolfSetup?.enabled);
   const wolfNeedsDecision = !!(
     wolfEnabled &&
     wolfConfig &&
-    players.length >= 4 &&
+    displayPlayers.length >= 4 &&
     !wolfHoleStates?.find(s => s.holeNumber === currentHole) &&
     !isHoleConfirmedForDisplayGroup(currentHole)
   );
@@ -273,7 +283,7 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
       ))}
 
       {/* Wolf Decision Panel — prominent at top */}
-      {wolfEnabled && wolfConfig && players.length >= 4 && (() => {
+      {wolfEnabled && wolfConfig && displayPlayers.length >= 4 && (() => {
         // Use wolfConfig (persisted source of truth) for wolf resolution
         const wolfParticipants = wolfConfig?.participantIds ?? [];
         const wolfPlayerOrder = wolfConfig?.playerOrder ?? [];
@@ -284,13 +294,13 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
             : displayPlayers[playOrderIndex(currentHole, startingHole) % displayPlayers.length]?.id ?? '';
         
         // Last-hole redemption (18, or 9 when starting on hole 10): identify biggest loser as candidate (optional)
-        const isRedemptionHole = currentHole === getWolfRedemptionHole(startingHole, isNineHole ? 9 : 18) && betConfig?.wolfSetup?.hole18Redemption;
+        const isRedemptionHole = currentHole === getWolfRedemptionHole(startingHole, isNineHole ? 9 : 18) && groupBetConfig?.wolfSetup?.hole18Redemption;
         let redemptionCandidateId: string | null = null;
         let redemptionCandidateLoss = 0;
         if (isRedemptionHole && wolfHoleStates) {
           const pnl = new Map<string, number>();
-          players.filter(p => !wolfParticipants.length || wolfParticipants.includes(p.id)).forEach(p => pnl.set(p.id, 0));
-          calculateWolfBets(players, wolfConfig, wolfHoleStates.filter(s => playOrderIndex(s.holeNumber, startingHole) < playOrderIndex(currentHole, startingHole)), scores, course, startingHole).forEach(bet => {
+          displayPlayers.filter(p => !wolfParticipants.length || wolfParticipants.includes(p.id)).forEach(p => pnl.set(p.id, 0));
+          calculateWolfBets(displayPlayers, wolfConfig, wolfHoleStates.filter(s => playOrderIndex(s.holeNumber, startingHole) < playOrderIndex(currentHole, startingHole)), scores, course, startingHole).forEach(bet => {
             pnl.set(bet.playerId, (pnl.get(bet.playerId) ?? 0) + bet.amount);
           });
           const sorted = [...pnl.entries()].sort((a, b) => a[1] - b[1]);
@@ -306,8 +316,8 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
         let existingState = storedState;
         if (storedState && storedState.result !== null && course) {
           const wolfTeam = [storedState.wolfPlayerId, ...storedState.partnerIds];
-          const rivalTeam = players.filter(p => !wolfTeam.includes(p.id)).map(p => p.id);
-          const resolved = resolveWolfHole(wolfTeam, rivalTeam, currentHole, players, scores, course, wolfConfig, startingHole);
+          const rivalTeam = displayPlayers.filter(p => !wolfTeam.includes(p.id)).map(p => p.id);
+          const resolved = resolveWolfHole(wolfTeam, rivalTeam, currentHole, displayPlayers, scores, course, wolfConfig, startingHole);
           const liveResult = resolved.winner === 'wolf' ? 'won' : resolved.winner === 'rival' ? 'lost' : 'tied';
           if (liveResult !== storedState.result) existingState = { ...storedState, result: liveResult };
         }
@@ -316,21 +326,21 @@ export const ScoringView: React.FC<ScoringViewProps> = ({
 
         return (
           <WolfDecisionPanel
-            key={`wolf-${currentHole}`}
+            key={`wolf-${wolfGroupId ?? 'main'}-${currentHole}`}
             holeNumber={currentHole}
             startingHole={startingHole}
             players={displayPlayers}
             wolfPlayerId={effectiveWolfId}
             holeState={existingState ?? null}
             wolfConfig={wolfConfig}
-            isOrganizer={isOrganizer ?? false}
+            isOrganizer={wolfCanEdit}
             currentUserId={currentUserId ?? null}
             onDecision={async (partnerIds, wentSolo, redemptionMode) => {
               await onWolfDecision?.(currentHole, partnerIds, wentSolo, redemptionMode,
                 redemptionMode ? redemptionCandidateId ?? undefined : undefined,
-                redemptionMode === 'all_in' ? Math.abs(redemptionCandidateLoss) : undefined);
+                redemptionMode === 'all_in' ? Math.abs(redemptionCandidateLoss) : undefined, wolfGroupId);
             }}
-            onRevert={onWolfRevert}
+            onRevert={(hole) => onWolfRevert?.(hole, wolfGroupId) ?? Promise.resolve()}
             isRedemption={false}
             redemptionCandidateId={redemptionCandidateId ?? undefined}
             redemptionCandidateLoss={Math.abs(redemptionCandidateLoss)}

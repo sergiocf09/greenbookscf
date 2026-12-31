@@ -62,6 +62,7 @@ import { RoundShareImage, RoundShareImageProps } from '@/components/share/RoundS
 import { Friend } from '@/hooks/useFriends';
 import { GuestConversionScreen } from '@/components/guest/GuestRoundClosedListener';
 import { useWolf } from '@/hooks/useWolf';
+import { resolveConfigForGroup } from '@/lib/groupBetOverrides';
 import { useSixes } from '@/hooks/useSixes';
 import { useVegas } from '@/hooks/useVegas';
 import { useNines } from '@/hooks/useNines';
@@ -241,7 +242,14 @@ const Index = () => {
 
 
   // Sprint 3 bet hooks
-  const wolf  = useWolf(roundState?.id ?? null, players, startingHole);
+  const wolfPlayers = useMemo(() => {
+    const byId = new Map<string, Player>();
+    [players, ...playerGroups.map(group => group.players.map(player => ({ ...player, groupId: player.groupId ?? group.id })))].flat().forEach(player => {
+      if (!byId.has(player.id)) byId.set(player.id, player);
+    });
+    return Array.from(byId.values());
+  }, [players, playerGroups]);
+  const wolf  = useWolf(roundState?.id ?? null, wolfPlayers, startingHole);
   const sixes = useSixes(roundState?.id ?? null, players);
   const vegas = useVegas(roundState?.id ?? null);
   const nines = useNines(roundState?.id ?? null, players);
@@ -291,34 +299,36 @@ const Index = () => {
   // Sprint 3: sync betConfig setup → dedicated hooks
   useEffect(() => {
     if (!roundState?.id) return;
-    if (betConfig.wolfSetup?.enabled) {
-      // Guard: no guardar config vacía si players aún no cargaron
-      if (players.length < 4) return;
-      // Participantes activos en la matriz para Loba
-      const wolfExcluded = betConfig.parejasExcluded?.wolf ?? [];
-      const wolfParticipantIds = players
-        .map(p => p.id)
-        .filter(id => !wolfExcluded.includes(id));
-
-      // playerOrder: usar el ya guardado en wolfSetup si aplica a los mismos jugadores
-      const savedOrder: string[] = betConfig.wolfSetup.playerOrder ?? [];
-      const orderIsValid =
-        savedOrder.length === wolfParticipantIds.length &&
-        wolfParticipantIds.every(id => savedOrder.includes(id));
-
-      const playerOrder = orderIsValid
-        ? savedOrder
-        : [...wolfParticipantIds].sort(() => Math.random() - 0.5);
-
-      wolf.saveConfig({
-        holeValue:      betConfig.wolfSetup.holeValue ?? wolf.wolfConfig?.holeValue ?? 10,
-        scoringMode:    betConfig.wolfSetup.scoringMode ?? 'lowBall',
-        useHandicap:    betConfig.wolfSetup.useHandicap ?? true,
-        timing:         betConfig.wolfSetup.timing ?? 'B',
-        carryover:      betConfig.wolfSetup.carryover ?? true,
-        playerOrder,
-        participantIds: wolfParticipantIds,
-        playerHandicaps: betConfig.wolfSetup.playerHandicaps ?? [],
+    if (betConfig.wolfSetup?.enabled && wolf.mainGroupId) {
+      const wolfGroupsToSync = [
+        { id: wolf.mainGroupId, players },
+        ...playerGroups.map(group => ({ id: group.id, players: group.players })),
+      ];
+      wolfGroupsToSync.forEach(group => {
+        const groupConfig = resolveConfigForGroup(betConfig, group.id);
+        if (!groupConfig.wolfSetup?.enabled || group.players.length < 4) return;
+        const wolfExcluded = groupConfig.parejasExcluded?.wolf ?? [];
+        const wolfParticipantIds = group.players
+          .map(p => p.id)
+          .filter(id => !wolfExcluded.includes(id));
+        const savedOrder: string[] = groupConfig.wolfSetup.playerOrder ?? [];
+        const orderIsValid =
+          savedOrder.length === wolfParticipantIds.length &&
+          wolfParticipantIds.every(id => savedOrder.includes(id));
+        const playerOrder = orderIsValid
+          ? savedOrder
+          : [...wolfParticipantIds].sort(() => Math.random() - 0.5);
+        const existingConfig = wolf.getWolfConfig(group.id);
+        void wolf.saveConfig({
+          holeValue:      groupConfig.wolfSetup.holeValue ?? existingConfig?.holeValue ?? 10,
+          scoringMode:    groupConfig.wolfSetup.scoringMode ?? 'lowBall',
+          useHandicap:    groupConfig.wolfSetup.useHandicap ?? true,
+          timing:         groupConfig.wolfSetup.timing ?? 'B',
+          carryover:      groupConfig.wolfSetup.carryover ?? true,
+          playerOrder,
+          participantIds: wolfParticipantIds,
+          playerHandicaps: groupConfig.wolfSetup.playerHandicaps ?? [],
+        }, group.id);
       });
     }
     const firstSixes = betConfig.sixesBets?.[0];
@@ -367,6 +377,9 @@ const Index = () => {
   }, [
     roundState?.id,
     players.length,
+    playerGroups.length,
+    wolf.mainGroupId,
+    JSON.stringify(betConfig.groupBetOverrides),
     betConfig.wolfSetup?.enabled,
     betConfig.wolfSetup?.holeValue,
     betConfig.wolfSetup?.scoringMode,

@@ -421,6 +421,13 @@
       "when": 1798736218230,
       "tag": "0059_rebuild_sliding_history_group_matrix",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798737988104,
+      "tag": "0060_wolf_per_group",
+      "breakpoints": true
     }
   ]
 }
