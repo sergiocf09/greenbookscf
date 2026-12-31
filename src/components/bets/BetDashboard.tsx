@@ -13,7 +13,7 @@ import { RoundHolesBadge } from '@/components/RoundHolesBadge';
 import { Player, PlayerScore, BetConfig, GolfCourse, MarkerState, markerInfo, BetOverride, CarritosTeamBet, BilateralHandicap, PlayerGroup } from '@/types/golf';
 import { SnapshotPlayerBalance, SnapshotLedgerEntry, SnapshotPairBreakdowns, SnapshotPairSegmentResults, snapshotLedgerToBetSummaries } from '@/lib/roundSnapshot';
 import { calculateStrokesPerHole, calculateStrokesPerHoleWithHalf, getNineHoles } from '@/lib/handicapUtils';
-import { resolveConfigForGroup } from '@/lib/groupBetOverrides';
+import { isBetActiveForPlayers, resolveConfigForGroup } from '@/lib/groupBetOverrides';
 import { 
   calculateAllBets, 
   getPlayerBalance, 
@@ -94,7 +94,7 @@ import { useWolf } from '@/hooks/useWolf';
 import { useSixes } from '@/hooks/useSixes';
 import { useVegas } from '@/hooks/useVegas';
 import { useNines } from '@/hooks/useNines';
-import { isSixesSettlementActive, isVegasSettlementActive, isWolfSettlementActive } from '@/lib/teamBetPersistence';
+import { isNinesSettlementActive, isSixesSettlementActive, isVegasSettlementActive, isWolfSettlementActive } from '@/lib/teamBetPersistence';
 import { calculateNinesBets } from '@/lib/bets/nines';
 import { calculateWolfBets } from '@/lib/bets/wolf';
 import { calculateSixesBets } from '@/lib/bets/sixes';
@@ -406,13 +406,14 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
   // be double-counted in onBetSummariesChange emission, causing engine vs UI
   // discrepancy at closure time (e.g., $100 delta per affected player).
   const carritosEngineTypes = ['Carritos Front', 'Carritos Back', 'Carritos Total'];
+  const ninesSettlementActive = isNinesSettlementActive(effectiveBetConfig);
   // Nines summaries (grupal bilateral — same pattern as Coneja)
   const ninesBetSummaries = useMemo(() => {
-    if (isHistorical || !ninesHook?.ninesConfig) return [];
+    if (isHistorical || !ninesHook?.ninesConfig || !ninesSettlementActive) return [];
     const cfg = ninesHook.ninesConfig;
     if (!cfg.playerIds || cfg.playerIds.length < 3) return [];
     return calculateNinesBets(allPlayersForCalculations, confirmedScores, cfg, course, startingHole);
-  }, [startingHole, isHistorical, ninesHook?.ninesConfig, allPlayersForCalculations, confirmedScores, course]);
+  }, [startingHole, isHistorical, ninesSettlementActive, ninesHook?.ninesConfig, allPlayersForCalculations, confirmedScores, course]);
 
   const wolfSettlementActive = isWolfSettlementActive(effectiveBetConfig);
   const sixesSettlementActive = isSixesSettlementActive(effectiveBetConfig);
@@ -1033,8 +1034,11 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
       }
     });
 
-    return results;
-  }, [betConfig.carritos, betConfig.carritosTeams, betConfig.roundHoles, confirmedScores, players, course, carritosStartingHole]);
+    // Skip matches whose group switched Carritos off (closed rounds keep what they settled)
+    return isHistorical
+      ? results
+      : results.filter(r => isBetActiveForPlayers(betConfig, 'carritos', [...r.teamA, ...r.teamB], allPlayersForCalculations));
+  }, [isHistorical, allPlayersForCalculations, betConfig.groupBetOverrides, betConfig.carritos, betConfig.carritosTeams, betConfig.roundHoles, confirmedScores, players, course, carritosStartingHole]);
 
   // Emit combined bet summaries (bilateral + Carritos) to parent so closeScorecard
   // can include ALL bet results in the snapshot ledger. This is the single source of
@@ -1679,6 +1683,11 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
     });
     return total;
   };
+
+  // Same rule as the engine; closed rounds keep reading the base switch they were saved with
+  const isTeamPressuresOn = (playerIds: string[]): boolean => isHistorical
+    ? !!effectiveBetConfig.teamPressures?.enabled
+    : isBetActiveForPlayers(effectiveBetConfig, 'teamPressures', playerIds, allPlayersForCalculations);
 
   // Get team pressures balance for a specific player (total from all team pressure bets)
   const getTeamPressuresBalanceForPlayer = (playerId: string, betId?: string): number => {
@@ -2995,8 +3004,8 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
         });
       })()}
 
-      {/* Team Pressures Results - only render if teamPressures is enabled */}
-      {effectiveBetConfig.teamPressures?.enabled && (() => {
+      {/* Team Pressures Results - only while the bet is on in the displayed group's matrix */}
+      {isTeamPressuresOn(displayPlayers.map(p => p.id)) && (() => {
         const enabledBets = effectiveBetConfig.teamPressures?.bets?.filter(b => b.enabled) ?? [];
         const hasAnyConfigured = enabledBets.some(b => b.teamA[0] && b.teamA[1] && b.teamB[0] && b.teamB[1]);
         if (enabledBets.length === 0 || !hasAnyConfigured) {
@@ -3019,7 +3028,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
         }
         return null;
       })()}
-      {effectiveBetConfig.teamPressures?.enabled && betConfig.teamPressures?.bets?.filter(b => b.enabled).map((bet, idx) => {
+      {betConfig.teamPressures?.bets?.filter(b => b.enabled && isTeamPressuresOn([...b.teamA, ...b.teamB])).map((bet, idx) => {
         // Resolve config IDs (may be profileId) to actual player.id
         // IMPORTANT: Search allPlayersForCalculations (all groups) not just `players` (current group)
         const resolvePId = (pid: string): string => {

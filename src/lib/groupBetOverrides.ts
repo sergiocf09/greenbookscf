@@ -55,6 +55,24 @@ export const isBetEnabledForGroup = (
 };
 
 /**
+ * A bet switched off in the bet matrix never settles money, even when its teams
+ * are still configured. Active only when it is on for the group of every player
+ * involved (base config when a player has no group).
+ */
+export const isBetActiveForPlayers = (
+  config: BetConfig,
+  betKey: keyof BetConfig,
+  playerIds: string[],
+  players: Array<{ id: string; profileId?: string | null; groupId?: string }>
+): boolean => {
+  const groupIds = new Set(
+    playerIds.map(id => (players.find(p => p.id === id) ?? players.find(p => p.profileId === id))?.groupId)
+  );
+  if (groupIds.size === 0) groupIds.add(undefined);
+  return [...groupIds].every(groupId => isBetEnabledForGroup(config, betKey, groupId));
+};
+
+/**
  * Check if a bet is enabled in the base config OR in any group override.
  * Used by calculation engines to avoid early-return when G2+ enables a bet that G1 doesn't have.
  */

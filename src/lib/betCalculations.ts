@@ -6,7 +6,7 @@
  * only the top-level `calculateAllBets` orchestrator.
  */
 import { Player, PlayerScore, BetConfig, GolfCourse } from '@/types/golf';
-import { resolveConfigForGroup } from './groupBetOverrides';
+import { isBetEnabledForGroup, resolveConfigForGroup } from './groupBetOverrides';
 import { calculateOyesesBets } from './oyesesCalculations';
 import { calculateRayasBets } from './rayasCalculations';
 import { calculateConejaBets } from './conejaCalculations';
@@ -131,30 +131,44 @@ export const calculateAllBets = (
     });
   }
   
+  // Single gate for every bet: whatever is switched off in the matrix for a
+  // group never reaches the balances. Round-wide pools (Medal General, Putts,
+  // GIR, Stableford) are ruled by the base config inside their own engines.
+  const groupByPlayer = new Map(players.map(p => [p.id, p.groupId]));
+  const activeOnly = (betKey: keyof BetConfig, summaries: BetSummary[]): BetSummary[] => {
+    const enabledByGroup = new Map<string | undefined, boolean>();
+    const isOn = (playerId: string): boolean => {
+      const groupId = groupByPlayer.get(playerId);
+      if (!enabledByGroup.has(groupId)) enabledByGroup.set(groupId, isBetEnabledForGroup(config, betKey, groupId));
+      return enabledByGroup.get(groupId)!;
+    };
+    return summaries.filter(s => isOn(s.playerId) && isOn(s.vsPlayer));
+  };
+
   const allSummaries = [
-    ...calculateMedalBets(players, scores, config, course, bilateralHandicaps, startingHole),
-    ...calculatePressureBets(players, scores, config, course, bilateralHandicaps, startingHole),
-    ...calculateMatchPlayBets(players, scores, config, course, bilateralHandicaps, startingHole),
-    ...calculateBloquesBets(players, scores, config, course, bilateralHandicaps, startingHole),
-    ...calculateSkinsBets(players, scores, config, course, bilateralHandicaps, startingHole),
-    ...calculateCarosBets(players, scores, config, course, bilateralHandicaps, startingHole),
-    ...calculateOyesesBets(players, scores, config, course, startingHole),
-    ...calculateUnitsBets(players, scores, config, course),
-    ...calculateManchasBets(players, scores, config),
-    ...calculateCulebrasBets(players, scores, config, startingHole),
-    ...calculatePinguinosBets(players, scores, config, course, startingHole),
-    ...calculateZoologicoBets(players, config, startingHole),
-    ...calculateRayasBets(players, scores, config, course, bilateralHandicaps, startingHole),
+    ...activeOnly('medal', calculateMedalBets(players, scores, config, course, bilateralHandicaps, startingHole)),
+    ...activeOnly('pressures', calculatePressureBets(players, scores, config, course, bilateralHandicaps, startingHole)),
+    ...activeOnly('matchPlay', calculateMatchPlayBets(players, scores, config, course, bilateralHandicaps, startingHole)),
+    ...activeOnly('bloques', calculateBloquesBets(players, scores, config, course, bilateralHandicaps, startingHole)),
+    ...activeOnly('skins', calculateSkinsBets(players, scores, config, course, bilateralHandicaps, startingHole)),
+    ...activeOnly('caros', calculateCarosBets(players, scores, config, course, bilateralHandicaps, startingHole)),
+    ...activeOnly('oyeses', calculateOyesesBets(players, scores, config, course, startingHole)),
+    ...activeOnly('units', calculateUnitsBets(players, scores, config, course)),
+    ...activeOnly('manchas', calculateManchasBets(players, scores, config)),
+    ...activeOnly('culebras', calculateCulebrasBets(players, scores, config, startingHole)),
+    ...activeOnly('pinguinos', calculatePinguinosBets(players, scores, config, course, startingHole)),
+    ...activeOnly('zoologico', calculateZoologicoBets(players, config, startingHole)),
+    ...activeOnly('rayas', calculateRayasBets(players, scores, config, course, bilateralHandicaps, startingHole)),
     ...calculateMedalGeneralBets(players, scores, config, course, startingHole),
     ...calculatePuttsGeneralBets(players, scores, config, course, startingHole),
     ...calculateGIRGeneralBets(players, scores, config, course, startingHole),
-    ...conejaSummaries,
-    ...calculatePuttsBets(players, scores, config, startingHole),
-    ...calculateSideBets(players, config),
+    ...activeOnly('coneja', conejaSummaries),
+    ...activeOnly('putts', calculatePuttsBets(players, scores, config, startingHole)),
+    ...activeOnly('sideBets', calculateSideBets(players, config)),
     ...calculateStablefordBets(players, scores, config, course, startingHole),
-    ...calculateTeamPressuresBets(players, scores, config, course, startingHole),
-    ...calculateCarritosBets(players, scores, config, course, startingHole),
-    ...calculateSkinsGrupalBets(players, scores, config, course, startingHole),
+    ...activeOnly('teamPressures', calculateTeamPressuresBets(players, scores, config, course, startingHole)),
+    ...activeOnly('carritos', calculateCarritosBets(players, scores, config, course, startingHole)),
+    ...activeOnly('skinsGrupal', calculateSkinsGrupalBets(players, scores, config, course, startingHole)),
   ];
   
   // Apply bet overrides - cancel disabled bets and apply amount overrides

@@ -20,7 +20,7 @@ import { calculateWolfBets, normalizeWolfSetup } from '@/lib/bets/wolf';
 import { calculateSixesBets } from '@/lib/bets/sixes';
 import { calculateVegasBets } from '@/lib/bets/vegas';
 import { calculateNinesBets } from '@/lib/bets/nines';
-import { isSixesSettlementActive, isVegasSettlementActive, isWolfSettlementActive } from '@/lib/teamBetPersistence';
+import { isNinesSettlementActive, isSixesSettlementActive, isVegasSettlementActive, isWolfSettlementActive } from '@/lib/teamBetPersistence';
 import type { WolfConfig, WolfHoleState, SixesConfig, VegasConfig, NinesConfig } from '@/types/golf';
 import { buildCrossPairConfig, isCrossGroupPairInMap, keepCrossPairSummaries } from '@/lib/crossGroupBalance';
 import { parseLocalDate } from '@/lib/dateUtils';
@@ -1527,7 +1527,7 @@ export const useRoundManagement = ({
         // ── NINES ─────────────────────────────────────────────────────────────
         const { data: ninesCfgRow } = await supabase
           .from('nines_config').select('*').eq('round_id', rId).maybeSingle();
-        if (ninesCfgRow && (ninesCfgRow.player_ids?.length ?? 0) >= 3) {
+        if (ninesCfgRow && isNinesSettlementActive(normalizedBetConfig) && (ninesCfgRow.player_ids?.length ?? 0) >= 3) {
           const ninesConfig: NinesConfig = {
             roundId: ninesCfgRow.round_id,
             valuePerPoint: ninesCfgRow.value_per_point,

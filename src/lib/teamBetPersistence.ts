@@ -26,6 +26,10 @@ export const isVegasSettlementActive = (config: Pick<BetConfig, 'vegasEnabled' |
   (config.vegasBets ?? []).length > 0 &&
   !isTeamSettlementBetDisabled(config, 'vegas');
 
+/** Turning Nines off empties `ninesBets`, but its saved table row remains; the list decides. */
+export const isNinesSettlementActive = (config: Pick<BetConfig, 'ninesBets'>): boolean =>
+  (config.ninesBets ?? []).some(b => (b.playerIds?.length ?? 0) >= 3);
+
 type LedgerLike = {
   fromPlayerId: string;
   toPlayerId: string;

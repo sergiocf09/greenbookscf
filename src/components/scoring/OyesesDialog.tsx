@@ -8,6 +8,7 @@ import { Target, Zap, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getOyesModalityForPair, hasAnySangronPairs } from '@/lib/rayasCalculations';
 import { formatPlayerNameShort, disambiguateInitials } from '@/lib/playerInput';
+import { isBetActiveForPlayers } from '@/lib/groupBetOverrides';
 
 interface OyesesDialogProps {
   players: Player[];
@@ -27,7 +28,7 @@ interface OyesesDialogProps {
 /**
  * Check if Oyeses is enabled (either as standalone bet or as Rayas segment)
  */
-const isOyesesEnabled = (config: BetConfig): boolean => {
+const isOyesesEnabled = (config: BetConfig, players: Player[]): boolean => {
   // Check standalone Oyeses bet
   if (config.oyeses?.enabled) return true;
   
@@ -38,7 +39,8 @@ const isOyesesEnabled = (config: BetConfig): boolean => {
   }
   
   // Check Team Pressures Oyeses sub-modality
-  if (config.teamPressures?.bets?.some(b => b.enabled && b.oyesesConfig?.enabled)) return true;
+  if (config.teamPressures?.bets?.some(b => b.enabled && b.oyesesConfig?.enabled
+    && isBetActiveForPlayers(config, 'teamPressures', [...b.teamA, ...b.teamB], players))) return true;
   
   return false;
 };
@@ -81,7 +83,7 @@ const analyzeActiveModalities = (
   }
   
   // If no specific config found but Oyeses is enabled, default to Acumulado
-  if (!hasAcumulado && !hasSangron && isOyesesEnabled(config)) {
+  if (!hasAcumulado && !hasSangron && isOyesesEnabled(config, players)) {
     hasAcumulado = true;
   }
   
@@ -110,7 +112,7 @@ export const OyesesDialog: React.FC<OyesesDialogProps> = ({
   const disambiguatedInitials = useMemo(() => disambiguateInitials(players), [players]);
 
   // Check if Oyeses is enabled at all
-  const oyesesEnabled = useMemo(() => isOyesesEnabled(betConfig), [betConfig]);
+  const oyesesEnabled = useMemo(() => isOyesesEnabled(betConfig, players), [betConfig, players]);
   
   // Analyze active modalities
   const { hasAcumulado, hasSangron, showTabs } = useMemo(
