@@ -35,7 +35,7 @@ import { SixesResultsCard } from '@/components/bets/SixesResultsCard';
 import { VegasResultsCard } from '@/components/bets/VegasResultsCard';
 import { NinesResultsCard } from '@/components/bets/NinesResultsCard';
 import { getOyesModalityForPair } from '@/lib/rayasCalculations';
-import { resolveConfigForGroup } from '@/lib/groupBetOverrides';
+import { resolveConfigForGroup, setGroupBetOverride } from '@/lib/groupBetOverrides';
 import { playOrderIndex, sortHolesByPlayOrder } from '@/lib/bets/shared';
 import { getRoundPools, type RoundPool, type RoundPoolKey } from '@/lib/bets/roundPools';
 import { calculateStablefordPool, getStablefordHolePoints } from '@/lib/bets/stableford';
@@ -1660,42 +1660,22 @@ export const GroupBetsCard: React.FC<GroupBetsCardProps> = ({
   const [oyesesPanelTab, setOyesesPanelTab] = useState<'acumulado' | 'sangron'>('acumulado');
   const [auditSheet, setAuditSheet] = useState<{ betKey: 'medalGeneral' | 'puttsGeneral' | 'girGeneral' } | null>(null);
   
-  // Handler for tie-breaker selection (amount editing removed - was a syntax error request)
-  // Handler for tie-breaker selection
-  const handleSelectTieBreakLoser = (betType: 'culebras' | 'pinguinos', tieHole: number, playerId: string) => {
+  // Tie-breaks are saved for the displayed group only: Group 1 in the round config,
+  // any other group in its own overrides. Never write the resolved view back.
+  const saveGroupBet = <K extends 'culebras' | 'pinguinos' | 'zoologico'>(betKey: K, updates: Partial<BetConfig[K]>) => {
     if (!onBetConfigChange) return;
-    const value = `${tieHole}:${playerId}`;
-    
-    if (betType === 'culebras') {
-      onBetConfigChange({
-        ...betConfig,
-        culebras: { ...betConfig.culebras, tieBreakLoser: value },
-      });
-    } else {
-      onBetConfigChange({
-        ...betConfig,
-        pinguinos: { ...betConfig.pinguinos, tieBreakLoser: value },
-      });
-    }
+    const isSecondaryGroup = !!activeGroupId && !!players[0]?.groupId && activeGroupId !== players[0].groupId;
+    onBetConfigChange(isSecondaryGroup
+      ? setGroupBetOverride(roundBetConfig, activeGroupId, betKey, updates)
+      : { ...roundBetConfig, [betKey]: { ...roundBetConfig[betKey], ...updates } });
   };
-
-  // Handler for Zoologico tie-breaker
-  const handleSelectZooTieBreakLoser = (animalType: ZooAnimalType, tieHole: number, playerId: string) => {
-    if (!onBetConfigChange) return;
-    const value = `${tieHole}:${playerId}`;
-    
-    onBetConfigChange({
-      ...betConfig,
-      zoologico: {
-        ...betConfig.zoologico,
-        tieBreakers: {
-          ...(betConfig.zoologico?.tieBreakers || {}),
-          [animalType]: value,
-        },
-      },
+  const handleSelectTieBreakLoser = (betType: 'culebras' | 'pinguinos', tieHole: number, playerId: string) =>
+    saveGroupBet(betType, { tieBreakLoser: `${tieHole}:${playerId}` });
+  const handleSelectZooTieBreakLoser = (animalType: ZooAnimalType, tieHole: number, playerId: string) =>
+    saveGroupBet('zoologico', {
+      tieBreakers: { ...(groupBetConfig.zoologico?.tieBreakers || {}), [animalType]: `${tieHole}:${playerId}` },
     });
-  };
-  
+
   // Calculate Skins Grupal results
   const skinsGrupalResult = useMemo(() => {
     if (!betConfig.skinsGrupal?.enabled || sameGroupPlayers.length < 2) return null;

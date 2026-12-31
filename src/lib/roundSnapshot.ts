@@ -123,6 +123,8 @@ export interface SnapshotMeta {
   carritosByPlayOrder?: boolean;
   /** Coneja, Sixes, Nines, Stableford, Skins Grupal and Loba used play-order sets/strokes. Absent = settled by hole number. */
   groupBetsByPlayOrder?: boolean;
+  /** Every group's own matrix decided its bets, and every Sixes/Vegas/Nines match was settled. */
+  settledByGroupMatrix?: boolean;
   integrityChecks?: {        // Results of pre-write integrity validation
     symmetryOk: boolean;
     zeroSumOk: boolean;
@@ -526,6 +528,7 @@ export function generateRoundSnapshot(
       createdBy: undefined,
       carritosByPlayOrder: true,
       groupBetsByPlayOrder: true,
+      settledByGroupMatrix: true,
       integrityChecks: {
         symmetryOk: integrityResult.symmetryOk,
         zeroSumOk: integrityResult.zeroSumOk,

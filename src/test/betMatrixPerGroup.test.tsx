@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, cleanup, waitFor } from '@testing-library/react';
+import { render, cleanup, waitFor, fireEvent, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 // No backend in tests: every query resolves empty and nothing is written.
@@ -23,6 +23,7 @@ vi.mock('@/integrations/supabase/client', () => {
 import { BetDashboard } from '@/components/bets/BetDashboard';
 import { defaultBetConfig } from '@/components/setup/bets/defaultBetConfig';
 import { calculateAllBets } from '@/lib/betCalculations';
+import { calculateSlidingResults } from '@/lib/slidingCalculations';
 import { settleNinesMatches, settleSixesMatches, settleVegasMatches } from '@/lib/bets/listTeamBets';
 import { defaultMarkerState, type BetConfig, type GolfCourse, type Player, type PlayerScore } from '@/types/golf';
 
@@ -218,5 +219,55 @@ describe('The dashboard matches the engine for every group', () => {
     expect(expected).toBeGreaterThan(0);
     show(cfg, { playerGroups: groups, basePlayerId: id });
     await waitFor(() => expect((document.body.textContent ?? '').replace(/,/g, '')).toContain(`+$${expected}`));
+  });
+});
+
+describe('Rules around the money follow the same matrix', () => {
+  const withProfiles = [...g1, ...g2].map(p => ({ ...p, profileId: p.id }));
+  const slidingPairs = (cfg: BetConfig) => [...new Set(
+    calculateSlidingResults(withProfiles, scores, saved(cfg), course, () => 0)
+      .map(r => [r.playerAProfileId, r.playerBProfileId].sort().join(''))
+      .filter(k => ['abcd', 'efgh'].some(g => [...k].every(c => g.includes(c))))
+      .map(k => ('abcd'.includes(k[0]) ? 'g1' : 'g2')),
+  )].sort();
+
+  it('sliding is saved for the group that plays Presiones, and not for the one that switched it off', () => {
+    const pressures = { ...defaultBetConfig.pressures, enabled: true };
+    expect(slidingPairs(config({ pressures }))).toEqual(['g1', 'g2']);
+    expect(slidingPairs(config({ pressures, groupBetOverrides: { g2: { pressures: { enabled: false } } } as any }))).toEqual(['g1']);
+    expect(slidingPairs(config({ groupBetOverrides: { g2: { pressures: { enabled: true } } } as any }))).toEqual(['g2']);
+  });
+
+  it('a group options apply to its own Presiones (only match, without presses)', () => {
+    const cfg = config({ pressures: { ...defaultBetConfig.pressures, enabled: true }, groupBetOverrides: { g2: { pressures: { onlyMatch: true } } } as any });
+    const front = (a: string, b: string) => settle(cfg).find(s => s.playerId === a && s.vsPlayer === b && s.betType.startsWith('Presiones Front'))!.amount;
+    expect(front('a', 'c')).toBeGreaterThan(front('e', 'g'));
+  });
+
+  it('a tie-break chosen by Group 2 is saved only for Group 2, leaving the round config as it was', async () => {
+    // e and g three-putt together on the last hole
+    const tied = new Map([...scores].map(([id, hs]) => [id, hs.map(h => ({ ...h, putts: ['e', 'g'].includes(id) && h.holeNumber === 18 ? 3 : 2 }))]));
+    const cfg = config({ groupBetOverrides: { g2: { culebras: { enabled: true, valuePerOccurrence: 25 } } } as any });
+    const onBetConfigChange = vi.fn();
+    show(cfg, { scores: tied, basePlayerId: 'e', playerGroups: [{ id: 'g2', groupNumber: 2, players: g2 }], onBetConfigChange });
+    const prompt = await screen.findByText(/Selecciona quién paga/);
+    fireEvent.click(prompt.parentElement!.parentElement!.querySelector('button')!);
+    const written = onBetConfigChange.mock.lastCall![0];
+    expect(written.groupBetOverrides.g2.culebras.tieBreakLoser).toMatch(/^18:(e|g)$/);
+    expect(written.culebras).toEqual(cfg.culebras);
+  });
+
+  it('a closed round shows the card of a bet that only Group 2 had on', async () => {
+    const cfg = foursomes(false, { groupBetOverrides: { g2: { teamPressures: { enabled: true } } } } as any);
+    const ledger = settle(cfg).filter(s => s.amount > 0).map(s => ({
+      fromPlayerId: s.vsPlayer, toPlayerId: s.playerId, amount: s.amount, betType: s.betType, segment: s.segment, betId: s.betId,
+    }));
+    const closed = (settledByGroupMatrix: boolean) => show(cfg, { players: g2, basePlayerId: 'e', snapshotLedger: ledger, snapshotBalances: [], settledByGroupMatrix });
+    closed(true);
+    expect((await screen.findAllByText(/Foursome/)).length).toBeGreaterThan(0);
+    cleanup();
+    closed(false);
+    await waitFor(() => expect(document.body.textContent).toContain('E Uno'));
+    expect(screen.queryAllByText(/Foursome/)).toHaveLength(0);
   });
 });

@@ -122,6 +122,8 @@ interface BetDashboardProps {
   startingHole?: 1 | 10;
   /** Rounds closed before Carritos followed play order keep the nines they were settled with. */
   carritosStartingHole?: 1 | 10;
+  /** Closed rounds only: the round was settled with every group's own matrix. */
+  settledByGroupMatrix?: boolean;
   /** Same idea for Coneja, Sixes, Nines, Stableford, Skins Grupal and Loba. */
   groupBetsStartingHole?: 1 | 10;
   playerGroups?: PlayerGroup[];
@@ -153,6 +155,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
   onBetSummariesChange,
   startingHole = 1,
   carritosStartingHole = startingHole,
+  settledByGroupMatrix = false,
   groupBetsStartingHole = startingHole,
   playerGroups = [],
   getStrokesForLocalPair,
@@ -316,6 +319,8 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
   // When snapshot ledger is available (historical view), derive bet summaries from it
   // instead of recalculating with the engine. This is the single source of truth.
   const isHistorical = !!snapshotLedger && !!snapshotBalances;
+  // Rounds closed under the previous rules keep showing what they settled
+  const followsGroupMatrix = !isHistorical || settledByGroupMatrix;
 
   // Calculate all bets using only confirmed scores (all groups). UI will filter per mode.
   const liveBetSummaries = useMemo(
@@ -1025,10 +1030,10 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
     });
 
     // Skip matches whose group switched Carritos off (closed rounds keep what they settled)
-    return isHistorical
+    return !followsGroupMatrix
       ? results
       : results.filter(r => isBetActiveForPlayers(betConfig, 'carritos', [...r.teamA, ...r.teamB], allPlayersForCalculations));
-  }, [isHistorical, allPlayersForCalculations, betConfig.groupBetOverrides, betConfig.carritos, betConfig.carritosTeams, betConfig.roundHoles, confirmedScores, players, course, carritosStartingHole]);
+  }, [followsGroupMatrix, allPlayersForCalculations, betConfig.groupBetOverrides, betConfig.carritos, betConfig.carritosTeams, betConfig.roundHoles, confirmedScores, players, course, carritosStartingHole]);
 
   // Emit combined bet summaries (bilateral + Carritos) to parent so closeScorecard
   // can include ALL bet results in the snapshot ledger. This is the single source of
@@ -1677,12 +1682,12 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
   };
 
   // Rounds closed before every match was settled only paid the first one
-  const visibleMatches = <T extends { playerIds: string[] }>(matches: T[]): T[] => isHistorical
+  const visibleMatches = <T extends { playerIds: string[] }>(matches: T[]): T[] => !followsGroupMatrix
     ? matches.slice(0, 1)
-    : matches.filter(m => !hasMultipleGroups || m.playerIds.some(id => displayPlayers.some(p => p.id === id)));
+    : matches.filter(m => m.playerIds.some(id => displayPlayers.some(p => p.id === id)));
 
   // Same rule as the engine; closed rounds keep reading the base switch they were saved with
-  const isTeamPressuresOn = (playerIds: string[]): boolean => isHistorical
+  const isTeamPressuresOn = (playerIds: string[]): boolean => !followsGroupMatrix
     ? !!effectiveBetConfig.teamPressures?.enabled
     : isBetActiveForPlayers(effectiveBetConfig, 'teamPressures', playerIds, allPlayersForCalculations);
 
@@ -1883,7 +1888,13 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
   const displayPlayers = useMemo(() => {
     return getPlayersForGroup(displayGroupIndex, players, playerGroups);
   }, [displayGroupIndex, players, playerGroups]);
-  
+
+  // Config shown by the group cards: the displayed group's own matrix
+  const displayGroupId = displayPlayers[0]?.groupId;
+  const groupCardConfig = followsGroupMatrix && displayPlayers.every(p => p.groupId === displayGroupId)
+    ? resolveConfigForGroup(effectiveBetConfig, displayGroupId)
+    : effectiveBetConfig;
+
   // Players to show in "Balance vs" section
   // Always follows displayGroupIndex (the group selected in "Ver Grupo")
   // Sorted so that logged-in player appears first
@@ -2930,7 +2941,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
       {/* Team bet cards (Carritos/Medal por Parejas/Foursomes) — enlarged on tablets */}
       <div className="space-y-4 tab-zoom-detail empty:hidden">
       {/* All Carritos Results — only render if carritos is enabled */}
-      {(isHistorical ? effectiveBetConfig.carritos.enabled : isBetActiveForPlayers(effectiveBetConfig, 'carritos', displayPlayers.map(p => p.id), allPlayersForCalculations)) && (() => {
+      {(!followsGroupMatrix ? effectiveBetConfig.carritos.enabled : isBetActiveForPlayers(effectiveBetConfig, 'carritos', displayPlayers.map(p => p.id), allPlayersForCalculations)) && (() => {
         const hasCarritosTeams = (effectiveBetConfig.carritosTeams?.length ?? 0) > 0;
         const hasLegacyCarritos = effectiveBetConfig.carritos.teamA[0] && effectiveBetConfig.carritos.teamA[1] && effectiveBetConfig.carritos.teamB[0] && effectiveBetConfig.carritos.teamB[1];
         const hasAnyConfigured = allCarritosResults.length > 0;
@@ -4141,9 +4152,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
         groupBetsStartingHole={groupBetsStartingHole}
         players={allPlayersForCalculations}
         scores={scores}
-        betConfig={hasMultipleGroups
-          ? resolveConfigForGroup(effectiveBetConfig, displayPlayers[0]?.groupId)
-          : effectiveBetConfig}
+        betConfig={groupCardConfig}
         roundBetConfig={effectiveBetConfig}
         course={course}
         basePlayerId={basePlayer?.id || basePlayer?.profileId}
@@ -4162,9 +4171,7 @@ export const BetDashboard: React.FC<BetDashboardProps> = ({
         groupBetsStartingHole={groupBetsStartingHole}
         players={allPlayersForCalculations}
         scores={scores}
-        betConfig={hasMultipleGroups
-          ? resolveConfigForGroup(effectiveBetConfig, displayPlayers[0]?.groupId)
-          : effectiveBetConfig}
+        betConfig={groupCardConfig}
         roundBetConfig={effectiveBetConfig}
         course={course}
         basePlayerId={basePlayer?.id || basePlayer?.profileId}

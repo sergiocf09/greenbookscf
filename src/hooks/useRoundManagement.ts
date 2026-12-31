@@ -25,6 +25,7 @@ import { settleNinesMatches, settleSixesMatches, settleVegasMatches } from '@/li
 import type { WolfConfig, WolfHoleState, SixesConfig, VegasConfig, NinesConfig } from '@/types/golf';
 import { buildCrossPairConfig, isCrossGroupPairInMap, keepCrossPairSummaries } from '@/lib/crossGroupBalance';
 import { parseLocalDate } from '@/lib/dateUtils';
+import { isBetEnabledAnywhere } from '@/lib/groupBetOverrides';
 import { calculateSlidingResults, SlidingResult } from '@/lib/slidingCalculations';
 import {
   type CloseAttemptReport,
@@ -2178,7 +2179,7 @@ export const useRoundManagement = ({
 
       // Calculate and save sliding adjustments for logged-in player pairs
       // Only if Presiones is enabled and we have a function to get strokes
-      if (getStrokesForPair && betConfig.pressures?.enabled) {
+      if (getStrokesForPair && isBetEnabledAnywhere(betConfig, 'pressures')) {
         try {
           const slidingResults = calculateSlidingResults(
             sanitizedPlayers,

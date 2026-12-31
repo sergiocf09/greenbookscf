@@ -145,8 +145,8 @@ export const calculateAllBets = (
     return summaries.filter(s => isOn(s.playerId) && isOn(s.vsPlayer));
   };
 
-  // Bets whose engine reads the round config directly: when a group changed the
-  // bet in its matrix, each group is settled with its own config.
+  // When a group changed the bet in its matrix, each group is settled with its own
+  // config (amounts and options), since engines read some options from the round config.
   const perGroup = (betKey: keyof BetConfig, settle: (groupConfig: BetConfig) => BetSummary[]): BetSummary[] => {
     const groupIds = [...new Set(players.map(p => p.groupId))];
     if (!groupIds.some(id => id && config.groupBetOverrides?.[id]?.[betKey])) return activeOnly(betKey, settle(config));
@@ -157,24 +157,24 @@ export const calculateAllBets = (
   };
 
   const allSummaries = [
-    ...activeOnly('medal', calculateMedalBets(players, scores, config, course, bilateralHandicaps, startingHole)),
-    ...activeOnly('pressures', calculatePressureBets(players, scores, config, course, bilateralHandicaps, startingHole)),
+    ...perGroup('medal', groupConfig => calculateMedalBets(players, scores, groupConfig, course, bilateralHandicaps, startingHole)),
+    ...perGroup('pressures', groupConfig => calculatePressureBets(players, scores, groupConfig, course, bilateralHandicaps, startingHole)),
     ...perGroup('matchPlay', groupConfig => calculateMatchPlayBets(players, scores, groupConfig, course, bilateralHandicaps, startingHole)),
     ...perGroup('bloques', groupConfig => calculateBloquesBets(players, scores, groupConfig, course, bilateralHandicaps, startingHole)),
-    ...activeOnly('skins', calculateSkinsBets(players, scores, config, course, bilateralHandicaps, startingHole)),
-    ...activeOnly('caros', calculateCarosBets(players, scores, config, course, bilateralHandicaps, startingHole)),
+    ...perGroup('skins', groupConfig => calculateSkinsBets(players, scores, groupConfig, course, bilateralHandicaps, startingHole)),
+    ...perGroup('caros', groupConfig => calculateCarosBets(players, scores, groupConfig, course, bilateralHandicaps, startingHole)),
     ...activeOnly('oyeses', calculateOyesesBets(players, scores, config, course, startingHole)),
-    ...activeOnly('units', calculateUnitsBets(players, scores, config, course)),
-    ...activeOnly('manchas', calculateManchasBets(players, scores, config)),
-    ...activeOnly('culebras', calculateCulebrasBets(players, scores, config, startingHole)),
-    ...activeOnly('pinguinos', calculatePinguinosBets(players, scores, config, course, startingHole)),
-    ...activeOnly('zoologico', calculateZoologicoBets(players, config, startingHole)),
+    ...perGroup('units', groupConfig => calculateUnitsBets(players, scores, groupConfig, course)),
+    ...perGroup('manchas', groupConfig => calculateManchasBets(players, scores, groupConfig)),
+    ...perGroup('culebras', groupConfig => calculateCulebrasBets(players, scores, groupConfig, startingHole)),
+    ...perGroup('pinguinos', groupConfig => calculatePinguinosBets(players, scores, groupConfig, course, startingHole)),
+    ...perGroup('zoologico', groupConfig => calculateZoologicoBets(players, groupConfig, startingHole)),
     ...perGroup('rayas', groupConfig => calculateRayasBets(players, scores, groupConfig, course, bilateralHandicaps, startingHole)),
     ...calculateMedalGeneralBets(players, scores, config, course, startingHole),
     ...calculatePuttsGeneralBets(players, scores, config, course, startingHole),
     ...calculateGIRGeneralBets(players, scores, config, course, startingHole),
     ...activeOnly('coneja', conejaSummaries),
-    ...activeOnly('putts', calculatePuttsBets(players, scores, config, startingHole)),
+    ...perGroup('putts', groupConfig => calculatePuttsBets(players, scores, groupConfig, startingHole)),
     ...activeOnly('sideBets', calculateSideBets(players, config)),
     ...calculateStablefordBets(players, scores, config, course, startingHole),
     ...activeOnly('teamPressures', calculateTeamPressuresBets(players, scores, config, course, startingHole)),

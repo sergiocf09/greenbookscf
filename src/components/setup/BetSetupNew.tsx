@@ -287,7 +287,7 @@ export const BetSetup: React.FC<BetSetupProps> = ({
       <BetTemplatesDialog
         open={showTemplatesDialog}
         onOpenChange={setShowTemplatesDialog}
-        betConfig={config}
+        betConfig={resolvedConfig}
         players={players}
         onApplyTemplate={handleApplyTemplate}
       />

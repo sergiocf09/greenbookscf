@@ -13,6 +13,7 @@
  * - Tie → no change
  */
 
+import { isBetEnabledForGroup } from './groupBetOverrides';
 import { Player, PlayerScore, GolfCourse, BetConfig, HoleInfo } from '@/types/golf';
 import { getSegmentHoleRanges } from './handicapUtils';
 
@@ -169,11 +170,9 @@ export function calculateSlidingResults(
 ): SlidingResult[] {
   const results: SlidingResult[] = [];
   
-  // Check if Presiones is active
-  const presionesEnabled = betConfig.pressures?.enabled === true;
-  if (!presionesEnabled) {
-    return results;
-  }
+  // Presiones on for the pair's own group; pairs across groups follow the round config
+  const pressuresOnForPair = (a: Player, b: Player): boolean =>
+    isBetEnabledForGroup(betConfig, 'pressures', a.groupId === b.groupId ? a.groupId : undefined);
   
   // Filter to only logged-in players (those with profileId)
   const loggedInPlayers = players.filter(p => p.profileId);
@@ -183,6 +182,7 @@ export function calculateSlidingResults(
     for (let j = i + 1; j < loggedInPlayers.length; j++) {
       const playerA = loggedInPlayers[i];
       const playerB = loggedInPlayers[j];
+      if (!pressuresOnForPair(playerA, playerB)) continue;
       
       // Ensure consistent ordering (smaller profileId first)
       const [orderedA, orderedB] = playerA.profileId! < playerB.profileId!

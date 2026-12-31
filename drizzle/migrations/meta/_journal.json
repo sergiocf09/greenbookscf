@@ -414,6 +414,13 @@
       "when": 1798493144494,
       "tag": "0058_rebuild_sliding_history_play_order",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798736218230,
+      "tag": "0059_rebuild_sliding_history_group_matrix",
+      "breakpoints": true
     }
   ]
 }

@@ -1774,8 +1774,8 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
     const configKey = type === 'units' ? 'units' : 'manchas';
     const standardValue = betConfig[configKey].valuePerPoint;
     const genericValue = type === 'units'
-      ? (betConfig.units.valuePerGenericUnit ?? standardValue)
-      : (betConfig.manchas.valuePerGenericMancha ?? standardValue);
+      ? (effectiveBetConfig.units.valuePerGenericUnit ?? standardValue)
+      : (effectiveBetConfig.manchas.valuePerGenericMancha ?? standardValue);
 
     // Compute active units advantage for this pair (only relevant for 'units')
     const unitsOverride = type === 'units'
@@ -2026,9 +2026,9 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
                       <div>
                         {/* Skins variant + zapato controls - compact layout */}
                         {!isHistorical && onBetConfigChange && (() => {
-                          const globalModality = betConfig.skins.modality ?? 'acumulados';
-                          const playerVariants = betConfig.skins.playerSkinVariants;
-                          const pairOverrides = betConfig.skins.pairSkinVariantOverrides;
+                          const globalModality = effectiveBetConfig.skins.modality ?? 'acumulados';
+                          const playerVariants = effectiveBetConfig.skins.playerSkinVariants;
+                          const pairOverrides = effectiveBetConfig.skins.pairSkinVariantOverrides;
                           const pairKey = [player.id, rival.id].sort().join('_');
                           
                           const variantA = playerVariants?.[player.id] ?? globalModality;
@@ -2092,7 +2092,7 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
                                 <div className="flex items-center gap-2 shrink-0">
                                   <span className="text-xs text-muted-foreground">{trs("Zapato")}</span>
                                   <Switch
-                                    checked={betConfig.skins.zapatoEnabled !== false}
+                                    checked={effectiveBetConfig.skins.zapatoEnabled !== false}
                                     onCheckedChange={(checked) => {
                                       onBetConfigChange({
                                         ...betConfig,
@@ -2361,7 +2361,7 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
                             {!isHistorical && onBetConfigChange && (() => {
                               const zapatoPairKey = [player.id, rival.id].sort().join('_');
                               const pairOverride = betConfig.oyesPairZapatoOverrides?.[zapatoPairKey];
-                              const globalZapato = betConfig.oyeses.zapatoEnabled !== false;
+                              const globalZapato = effectiveBetConfig.oyeses.zapatoEnabled !== false;
                               const checked = pairOverride !== undefined ? pairOverride : globalZapato;
                               return (
                                 <div className="flex items-center justify-between">
@@ -2386,8 +2386,8 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
                             })()}
                             {/* Oyes modality pair override */}
                             {!isHistorical && onBetConfigChange && (() => {
-                              const cfgA = betConfig.oyeses?.playerConfigs?.find(pc => pc.playerId === player.id);
-                              const cfgB = betConfig.oyeses?.playerConfigs?.find(pc => pc.playerId === rival.id);
+                              const cfgA = effectiveBetConfig.oyeses?.playerConfigs?.find(pc => pc.playerId === player.id);
+                              const cfgB = effectiveBetConfig.oyeses?.playerConfigs?.find(pc => pc.playerId === rival.id);
                               const modalityA = cfgA?.modality ?? 'acumulados';
                               const modalityB = cfgB?.modality ?? 'acumulados';
                               const pairKey = [player.id, rival.id].sort().join('_');
@@ -2939,7 +2939,7 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
                         {group.key === 'pressures' && !isHistorical && onBetConfigChange && (() => {
                           const pairKey = [player.id, rival.id].sort().join('_');
                           const pairOverride = betConfig.pressurePairOverrides?.[pairKey];
-                          const globalOnlyMatch = betConfig.pressures.onlyMatch === true;
+                          const globalOnlyMatch = effectiveBetConfig.pressures.onlyMatch === true;
                           const currentOnlyMatch = pairOverride?.onlyMatch !== undefined
                             ? pairOverride.onlyMatch
                             : globalOnlyMatch;
@@ -2949,7 +2949,7 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
                               <div className="flex items-center gap-1.5">
                                 <span className="text-[10px] text-muted-foreground">
                                   {currentOnlyMatch
-                                    ? (betConfig.pressures?.continua ? trs("Sin Presiones · Match Play 18") : trs("Sin Presiones"))
+                                    ? (effectiveBetConfig.pressures?.continua ? trs("Sin Presiones · Match Play 18") : trs("Sin Presiones"))
                                     : trs("Sin Presiones")}
                                 </span>
                                 {isOverridden && (
@@ -3241,7 +3241,7 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
                                       <div className="flex items-center justify-between gap-4">
                                         <span className="font-medium text-sm">Skins {segment.label}</span>
                                         <span className="text-xs text-muted-foreground">
-                                          {betConfig.skins.modality === 'sinAcumular' ? trs("Sin acumular") : trs("Acumulados")}
+                                          {effectiveBetConfig.skins.modality === 'sinAcumular' ? trs("Sin acumular") : trs("Acumulados")}
                                         </span>
                                       </div>
                                       {/* Holes grid */}
@@ -3467,24 +3467,24 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
               switch (editingBetType) {
                 case 'medal':
                   return {
-                    front: byLabel('Medal Front 9') ?? betConfig.medal.frontAmount,
-                    back: byLabel('Medal Back 9') ?? betConfig.medal.backAmount,
-                    total: byLabel('Medal Total') ?? betConfig.medal.totalAmount,
+                    front: byLabel('Medal Front 9') ?? effectiveBetConfig.medal.frontAmount,
+                    back: byLabel('Medal Back 9') ?? effectiveBetConfig.medal.backAmount,
+                    total: byLabel('Medal Total') ?? effectiveBetConfig.medal.totalAmount,
                   };
                 case 'pressures':
                   return {
-                    front: byLabel('Presiones Front') ?? betConfig.pressures.frontAmount,
-                    back: byLabel('Presiones Back') ?? betConfig.pressures.backAmount,
-                    total: byLabel('Presiones Match 18') ?? betConfig.pressures.totalAmount,
+                    front: byLabel('Presiones Front') ?? effectiveBetConfig.pressures.frontAmount,
+                    back: byLabel('Presiones Back') ?? effectiveBetConfig.pressures.backAmount,
+                    total: byLabel('Presiones Match 18') ?? effectiveBetConfig.pressures.totalAmount,
                   };
                 case 'skins':
                   return {
-                    front: byLabel('Skins Front') ?? betConfig.skins.frontValue,
-                    back: byLabel('Skins Back') ?? betConfig.skins.backValue,
+                    front: byLabel('Skins Front') ?? effectiveBetConfig.skins.frontValue,
+                    back: byLabel('Skins Back') ?? effectiveBetConfig.skins.backValue,
                   };
                 case 'caros':
                   return {
-                    total: byLabel('Caros') ?? betConfig.caros.amount,
+                    total: byLabel('Caros') ?? effectiveBetConfig.caros.amount,
                   };
                 case 'rayas':
                   return {
@@ -3494,9 +3494,9 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
                   };
                 case 'putts':
                   return {
-                    front: byLabel('Putts Front 9') ?? (betConfig.putts?.frontAmount ?? 50),
-                    back: byLabel('Putts Back 9') ?? (betConfig.putts?.backAmount ?? 50),
-                    total: byLabel('Putts Total') ?? (betConfig.putts?.totalAmount ?? 0),
+                    front: byLabel('Putts Front 9') ?? (effectiveBetConfig.putts?.frontAmount ?? 50),
+                    back: byLabel('Putts Back 9') ?? (effectiveBetConfig.putts?.backAmount ?? 50),
+                    total: byLabel('Putts Total') ?? (effectiveBetConfig.putts?.totalAmount ?? 0),
                   };
                 case 'matchPlay':
                   return {
@@ -3510,7 +3510,7 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
                   );
                   const isInverted = unitOverride?.playerAId === rival.id;
                   return {
-                    total: unitOverride?.amountOverride ?? betConfig.units.valuePerPoint,
+                    total: unitOverride?.amountOverride ?? effectiveBetConfig.units.valuePerPoint,
                     unitsAdvantage: isInverted
                       ? -(unitOverride?.unitsAdvantage ?? 0)
                       : (unitOverride?.unitsAdvantage ?? 0),
@@ -3529,14 +3529,14 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
                 }
                 case 'oyeses':
                   return {
-                    total: byLabel('Oyes') ?? betConfig.oyeses.amount,
+                    total: byLabel('Oyes') ?? effectiveBetConfig.oyeses.amount,
                   };
                 default:
                   return undefined;
               }
             })()}
 
-            betConfig={betConfig}
+            betConfig={effectiveBetConfig}
             onSave={(overrides) => {
               if (!editingBetType || !onBetConfigChange) return;
 
@@ -3551,12 +3551,12 @@ const BilateralDetail: React.FC<BilateralDetailProps> = ({
                     ((o.playerAId === player.id && o.playerBId === rival.id) ||
                      (o.playerAId === rival.id && o.playerBId === player.id))
                 );
-                const previousBack = existingBackOv?.amountOverride ?? betConfig.pressures.backAmount;
+                const previousBack = existingBackOv?.amountOverride ?? effectiveBetConfig.pressures.backAmount;
                 const backChanged = Number(overrides.back) !== Number(previousBack);
 
                 if (carryDetected && backChanged) {
-                  const frontEff = (overrides.front ?? betConfig.pressures.frontAmount);
-                  const totalEff = (overrides.total ?? betConfig.pressures.totalAmount);
+                  const frontEff = (overrides.front ?? effectiveBetConfig.pressures.frontAmount);
+                  const totalEff = (overrides.total ?? effectiveBetConfig.pressures.totalAmount);
                   const formulaValue = 2 * Number(frontEff) + Number(totalEff);
                   setPressuresCarryConfirm({
                     overrides,
